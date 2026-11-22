@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useShop } from '../context/ShopContext';
+import confetti from 'canvas-confetti';
 import {
   ChevronRight,
   ChevronLeft,
@@ -17,11 +18,17 @@ import {
   ShieldCheck,
   Lock,
   ArrowLeft,
-  ShoppingCart
+  ShoppingCart,
+  ClipboardList,
+  HelpCircle,
+  MessageSquare,
+  Phone,
+  FileText,
+  CheckCircle2
 } from 'lucide-react';
 
 export const CateringPage = () => {
-  const { navigateTo, totalCartCount, cart, showToast, setIsLocationModalOpen } = useShop();
+  const { navigateTo, totalCartCount, cart, showToast, setIsLocationModalOpen, user } = useShop();
 
   // Hero carousel slide (0 = 3 Cards Delivery/Meal/Catering, 1 = Order Items by Kg)
   const [heroSlide, setHeroSlide] = useState(0);
@@ -35,6 +42,22 @@ export const CateringPage = () => {
   const [selectedPackage, setSelectedPackage] = useState(null);
   const [eventDate, setEventDate] = useState('');
 
+  // Dedicated Catering Enquiry Modal state
+  const [isEnquiryModalOpen, setIsEnquiryModalOpen] = useState(false);
+  const [isEnquirySubmitted, setIsEnquirySubmitted] = useState(false);
+  const [enquiryForm, setEnquiryForm] = useState({
+    name: user?.name || '',
+    phone: user?.phone || '',
+    occasion: 'Birthday Party',
+    guests: '50',
+    date: '',
+    mealTime: 'Lunch',
+    preference: 'Both Veg & Non-Veg',
+    serviceStyle: 'Live Buffet Catering',
+    budgetPerPlate: '₹350 - ₹500 (Deluxe)',
+    notes: ''
+  });
+
   // Auto slide hero carousel every 5.5 seconds
   useEffect(() => {
     const timer = setInterval(() => {
@@ -42,6 +65,47 @@ export const CateringPage = () => {
     }, 5500);
     return () => clearInterval(timer);
   }, []);
+
+  const saveEnquiryToStorage = (data) => {
+    try {
+      const existing = JSON.parse(localStorage.getItem('sumadhura_catering_enquiries') || '[]');
+      const newEnquiry = {
+        id: `ENQ-${Date.now().toString().slice(-6)}`,
+        createdAt: new Date().toISOString(),
+        status: 'New Lead',
+        ...data
+      };
+      existing.unshift(newEnquiry);
+      localStorage.setItem('sumadhura_catering_enquiries', JSON.stringify(existing));
+      window.dispatchEvent(new CustomEvent('sumadhura_catering_enquiries_updated', { detail: newEnquiry }));
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const handleWhatsAppEnquiry = (customData = null) => {
+    const data = customData || enquiryForm;
+    const msg = `Hello Sumadhura Caterers! 🍛🎉\n\nI would like to make an enquiry for catering in Hyderabad:\n- Name: ${data.name || 'Customer'}\n- Phone: ${data.phone || 'Direct WhatsApp'}\n- Occasion: ${data.occasion}\n- Expected Guests: ${data.guests}\n- Event Date: ${data.date || 'Upcoming'}\n- Meal Time: ${data.mealTime}\n- Food Preference: ${data.preference}\n- Service Style: ${data.serviceStyle}\n- Budget Range: ${data.budgetPerPlate}\n${data.notes ? `- Special Requests: ${data.notes}\n` : ''}\nPlease connect with me and share the customized menu options!`;
+    const encoded = encodeURIComponent(msg);
+    saveEnquiryToStorage(data);
+    window.open(`https://wa.me/919121288450?text=${encoded}`, '_blank');
+    showToast('Connecting with Sumadhura Catering Desk on WhatsApp!');
+    setIsEnquiryModalOpen(false);
+  };
+
+  const handleSubmitEnquiry = (e) => {
+    e?.preventDefault();
+    if (!enquiryForm.name.trim() || !enquiryForm.phone.trim()) {
+      showToast('Please enter your Name and Mobile Number.', 'error');
+      return;
+    }
+    saveEnquiryToStorage(enquiryForm);
+    try {
+      confetti({ particleCount: 110, spread: 75, origin: { y: 0.6 } });
+    } catch {}
+    setIsEnquirySubmitted(true);
+    showToast('🎉 Catering Enquiry submitted! Our banquet manager will call you within 15 mins.', 'success');
+  };
 
   const mealTimes = [
     {
@@ -104,11 +168,11 @@ export const CateringPage = () => {
       items: [
         '2 Soft Ghee Phulkas / Rotis',
         'Fragrant Jeera / Steamed Rice',
-        'Yellow Dal Tadka / Makhani',
-        'Paneer Curry / Mix Veg',
-        'Fresh Salad & Mango Pickle',
-        'Mini Sweet Halwa / Gulab Jamun',
-        'Packaged Drinking Water & Cutlery'
+        'Dal Tadka / Dal Makhani',
+        'Seasonal Veg Curry / Paneer',
+        'Fresh Curd, Pickle & Salad',
+        'Dessert of the Day (Sweet)',
+        'Eco-Friendly Compartment Meal Tray'
       ]
     },
     {
@@ -122,30 +186,28 @@ export const CateringPage = () => {
       items: [
         'Welcome Drinks (Badam Milk & Tender Coconut)',
         '3 Live Tandoor Starters',
-        'Live Chaat & Pani Puri Counter',
-        'Live Naan & Roomali Roti Counter',
-        '4 Premium Curries & Royal Dal Bukhara',
-        'Hyderabadi Veg Biryani & Bagara Rice',
-        'Assorted Dessert Platter & Ice Cream',
-        'Uniformed Service Boys & Chafing Dishes'
+        'Royal Hyderabadi Dum Biryani (Live Handi)',
+        'Assorted Breads & 2 Curries (Paneer / Kofta)',
+        'Pulao, Dal Fry, Rasam & Curd Rice',
+        '2 Traditional Sweets & Ice Cream Counter',
+        'Chafing Dishes, Buffets, Serving Staff & Cutlery'
       ]
     }
   ];
 
-  // Verified customer reviews for desktop multi-column display
   const customerReviews = [
     {
       id: 1,
-      name: 'Madhu',
+      name: 'Madhu S.',
       location: 'Madhapur, Hyderabad',
-      badge: 'Family Gathering (20 Guests)',
-      initial: 'M',
-      text: 'The Biryani by kg and party boxes were freshly delivered for our 20-member family gathering. Packaging, piping hot delivery, and pure ghee taste were outstanding!'
+      badge: 'Birthday Celebration (35 Guests)',
+      initial: 'MS',
+      text: 'The Delivery Box for my daughter’s birthday party was outstanding. Steaming hot dum biryani, fresh paneer curry, and the eco-packaging made serving 35 guests completely stress-free!'
     },
     {
       id: 2,
       name: 'Divya Teja',
-      location: 'Hitec City, Hyderabad',
+      location: 'Kondapur, Hyderabad',
       badge: 'Corporate Lunch (60 Boxes)',
       initial: 'DT',
       text: 'We ordered 60 meal boxes for an office workshop at Hitec City. Everything was warm, neat, individually sealed with cutlery, and delivered right on time.'
@@ -192,7 +254,7 @@ export const CateringPage = () => {
         <div className="absolute bottom-0 left-0 w-80 h-80 rounded-full bg-rose-900/30 blur-3xl pointer-events-none" />
 
         <div className="max-w-7xl mx-auto space-y-6 lg:space-y-8 relative z-10">
-          {/* Top Bar: Location, Tier Badge & Support Desk (Screenshot 1 & 2) */}
+          {/* Top Bar: Location, Tier Badge, Support Desk & Quick Enquiry */}
           <div className="flex items-center justify-between gap-3 pb-4 lg:pb-6 border-b border-white/10">
             {/* User Avatar + Location */}
             <div className="flex items-center gap-2.5">
@@ -212,9 +274,9 @@ export const CateringPage = () => {
               </button>
             </div>
 
-            {/* Right: Tier Badge + Headphone Support Icon */}
-            <div className="flex items-center gap-2.5 sm:gap-3">
-              <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-white text-[10px] sm:text-xs font-black shadow-xs">
+            {/* Right: Tier Badge + Headphone Support Icon + Catering Enquiry Button */}
+            <div className="flex items-center gap-2 sm:gap-2.5">
+              <div className="hidden md:flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-white text-[10px] sm:text-xs font-black shadow-xs">
                 <span className="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block" />
                 <span>0 Tier</span>
                 <Lock className="w-2.5 h-2.5 text-amber-300 ml-0.5" />
@@ -223,11 +285,24 @@ export const CateringPage = () => {
               <a
                 href="tel:+919121288450"
                 title="Call Catering Desk"
-                className="flex items-center gap-1.5 px-3 py-1 sm:px-4 sm:py-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 text-white transition-colors cursor-pointer text-[10px] sm:text-xs font-bold shadow-xs active:scale-95"
+                className="flex items-center gap-1.5 px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 text-white transition-colors cursor-pointer text-[10px] sm:text-xs font-bold shadow-xs active:scale-95"
               >
                 <Headphones className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-300" />
-                <span className="hidden sm:inline">Catering Desk</span>
+                <span className="hidden sm:inline">Desk</span>
               </a>
+
+              {/* Prominent Catering Enquiry Button in Top Bar */}
+              <button
+                type="button"
+                onClick={() => {
+                  setIsEnquirySubmitted(false);
+                  setIsEnquiryModalOpen(true);
+                }}
+                className="flex items-center gap-1.5 px-3.5 py-1.5 sm:px-4 sm:py-1.5 rounded-full bg-gradient-to-r from-[#F5A623] to-[#E09215] hover:brightness-105 active:scale-95 text-[#3D040A] font-black text-xs sm:text-sm shadow-md transition-all cursor-pointer border border-amber-300/80"
+              >
+                <ClipboardList className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#3D040A]" />
+                <span>Enquiry</span>
+              </button>
             </div>
           </div>
 
@@ -321,11 +396,26 @@ export const CateringPage = () => {
                 />
               </div>
 
-              {/* Bottom Strip: "Min. 10 guests | Live in Hyderabad" */}
-              <div className="text-center pt-1">
+              {/* Bottom Strip: "Min. 10 guests | Live in Hyderabad" + Custom Enquiry Link */}
+              <div className="text-center pt-1 space-y-2">
                 <span className="text-xs sm:text-sm lg:text-base font-bold text-amber-200/90 tracking-wide px-5 py-1.5 rounded-full bg-black/40 border border-white/10 inline-block backdrop-blur-xs">
                   Min. 10 guests <span className="text-white/40 mx-2.5">|</span> Live in Hyderabad
                 </span>
+                <div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsEnquirySubmitted(false);
+                      setIsEnquiryModalOpen(true);
+                    }}
+                    className="text-xs sm:text-sm text-amber-200/90 hover:text-amber-300 font-bold inline-flex items-center gap-1.5 hover:underline cursor-pointer"
+                  >
+                    <span>Planning a grand wedding or custom corporate gala?</span>
+                    <span className="text-[#F5A623] font-black underline flex items-center gap-1">
+                      Send Custom Enquiry <ArrowRight className="w-3.5 h-3.5 inline" />
+                    </span>
+                  </button>
+                </div>
               </div>
             </div>
           )}
@@ -347,14 +437,27 @@ export const CateringPage = () => {
                   <p className="text-xs sm:text-base lg:text-lg text-amber-100/90 font-medium leading-relaxed">
                     Pick individual bulk items, authentic curries, pulavs & sweets in the exact kg quantity you need for your celebration.
                   </p>
-                  <button
-                    type="button"
-                    onClick={() => handleOpenEventModal(packages[0])}
-                    className="mt-2 px-6 py-3 rounded-full bg-[#F5A623] hover:bg-[#E09215] text-[#3D040A] text-sm sm:text-base font-black shadow-xl inline-flex items-center gap-2 cursor-pointer transition-transform active:scale-95"
-                  >
-                    <span>Explore Item by Kg</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </button>
+                  <div className="flex flex-wrap items-center justify-center md:justify-start gap-3 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => handleOpenEventModal(packages[0])}
+                      className="px-6 py-3 rounded-full bg-[#F5A623] hover:bg-[#E09215] text-[#3D040A] text-sm sm:text-base font-black shadow-xl inline-flex items-center gap-2 cursor-pointer transition-transform active:scale-95"
+                    >
+                      <span>Explore Item by Kg</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsEnquirySubmitted(false);
+                        setIsEnquiryModalOpen(true);
+                      }}
+                      className="px-5 py-3 rounded-full bg-white/10 hover:bg-white/20 border-2 border-amber-300/60 text-white text-sm sm:text-base font-bold shadow-lg inline-flex items-center gap-2 cursor-pointer transition-all active:scale-95 backdrop-blur-xs"
+                    >
+                      <ClipboardList className="w-4 h-4 text-amber-300" />
+                      <span>Catering Enquiry</span>
+                    </button>
+                  </div>
                 </div>
 
                 {/* Right Biryani Handi with "2 kg Biryani" floating badge (Screenshot 2) */}
@@ -387,10 +490,25 @@ export const CateringPage = () => {
               </div>
 
               {/* Bottom Strip: "Min. 5 guests | Live in Hyderabad" */}
-              <div className="text-center pt-1">
+              <div className="text-center pt-1 space-y-2">
                 <span className="text-xs sm:text-sm lg:text-base font-bold text-amber-200/90 tracking-wide px-5 py-1.5 rounded-full bg-black/40 border border-white/10 inline-block backdrop-blur-xs">
                   Min. 5 guests <span className="text-white/40 mx-2.5">|</span> Live in Hyderabad
                 </span>
+                <div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsEnquirySubmitted(false);
+                      setIsEnquiryModalOpen(true);
+                    }}
+                    className="text-xs sm:text-sm text-amber-200/90 hover:text-amber-300 font-bold inline-flex items-center gap-1.5 hover:underline cursor-pointer"
+                  >
+                    <span>Need specific bulk kg quantities or customized menu?</span>
+                    <span className="text-[#F5A623] font-black underline flex items-center gap-1">
+                      Enquire with Chef <ArrowRight className="w-3.5 h-3.5 inline" />
+                    </span>
+                  </button>
+                </div>
               </div>
             </div>
           )}
@@ -411,17 +529,29 @@ export const CateringPage = () => {
             </div>
           </div>
 
-          {/* Browse all menus Button (Screenshot 1 & 2) */}
-          <div className="max-w-md lg:max-w-lg mx-auto pt-2">
+          {/* Browse all menus & Send Enquiry Buttons (Side by Side on Desktop) */}
+          <div className="max-w-xl mx-auto pt-2 grid grid-cols-1 sm:grid-cols-2 gap-3">
             <button
               type="button"
               onClick={() => handleOpenEventModal()}
-              className="w-full py-4 px-8 rounded-2xl bg-gradient-to-r from-white via-[#FAF5EC] to-white hover:from-white hover:to-white border-2 border-rose-200/80 hover:border-[#7D0A14] text-[#7D0A14] font-black text-sm sm:text-base lg:text-lg shadow-sm hover:shadow-xl transition-all flex items-center justify-center gap-3 cursor-pointer group active:scale-98"
+              className="w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-white via-[#FAF5EC] to-white hover:from-white hover:to-white border-2 border-rose-200/80 hover:border-[#7D0A14] text-[#7D0A14] font-black text-sm sm:text-base shadow-sm hover:shadow-lg transition-all flex items-center justify-center gap-2.5 cursor-pointer group active:scale-98"
             >
               <span>Browse all menus</span>
-              <div className="w-7 h-7 rounded-full bg-[#7D0A14] text-white flex items-center justify-center group-hover:translate-x-1.5 transition-transform shadow-xs">
-                <ArrowRight className="w-4 h-4" />
+              <div className="w-6 h-6 rounded-full bg-[#7D0A14] text-white flex items-center justify-center group-hover:translate-x-1 transition-transform shadow-xs">
+                <ArrowRight className="w-3.5 h-3.5" />
               </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setIsEnquirySubmitted(false);
+                setIsEnquiryModalOpen(true);
+              }}
+              className="w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-[#7D0A14] to-[#55060E] hover:from-[#60060E] hover:to-[#3E040B] text-white font-black text-sm sm:text-base shadow-md hover:shadow-xl transition-all flex items-center justify-center gap-2.5 cursor-pointer active:scale-98 border border-[#91131E]"
+            >
+              <ClipboardList className="w-4 h-4 text-amber-300" />
+              <span>Send Catering Enquiry</span>
             </button>
           </div>
         </div>
@@ -494,6 +624,77 @@ export const CateringPage = () => {
       </section>
 
       {/* ========================================================= */}
+      {/* 3.5. CUSTOM EVENT & WEDDING CATERING ENQUIRY BANNER        */}
+      {/* ========================================================= */}
+      <section className="w-full bg-gradient-to-r from-[#2B0307] via-[#4A060C] to-[#2B0307] text-white py-10 sm:py-14 px-4 sm:px-8 border-y border-amber-500/20 relative overflow-hidden">
+        <div className="absolute top-0 right-1/4 w-80 h-80 rounded-full bg-amber-500/10 blur-3xl pointer-events-none" />
+        <div className="max-w-6xl mx-auto flex flex-col lg:flex-row items-center justify-between gap-8 relative z-10">
+          <div className="space-y-3.5 text-center lg:text-left max-w-2xl">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-400/20 text-amber-300 text-xs font-black uppercase tracking-wider border border-amber-400/30">
+              <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+              <span>Custom Banquets & Celebrations</span>
+            </div>
+            <h3 className="text-2xl sm:text-3xl lg:text-4xl font-black text-white font-serif leading-tight">
+              Planning a Wedding, Birthday Party or Corporate Feast?
+            </h3>
+            <p className="text-xs sm:text-sm lg:text-base text-amber-100/90 leading-relaxed font-medium">
+              Get an instant customized catering proposal with live cooking counters, traditional banana leaf service, or hot party meal boxes delivered fresh anywhere in Hyderabad.
+            </p>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 text-[11px] sm:text-xs text-amber-200/90 font-bold">
+              <div className="flex items-center gap-1.5 justify-center lg:justify-start">
+                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                <span>Free Food Tasting</span>
+              </div>
+              <div className="flex items-center gap-1.5 justify-center lg:justify-start">
+                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                <span>100% Pure Desi Ghee</span>
+              </div>
+              <div className="flex items-center gap-1.5 justify-center lg:justify-start">
+                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                <span>Live Tandoor & Chaat</span>
+              </div>
+              <div className="flex items-center gap-1.5 justify-center lg:justify-start">
+                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                <span>Uniformed Service Staff</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex flex-col sm:flex-row lg:flex-col gap-3 w-full sm:w-auto shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                setIsEnquirySubmitted(false);
+                setIsEnquiryModalOpen(true);
+              }}
+              className="px-6 py-3.5 rounded-2xl bg-gradient-to-r from-[#F5A623] to-[#E09215] hover:brightness-105 active:scale-95 text-[#3D040A] font-black text-sm sm:text-base shadow-xl flex items-center justify-center gap-2 cursor-pointer transition-all border border-amber-300/80"
+            >
+              <ClipboardList className="w-4 h-4 text-[#3D040A]" />
+              <span>Submit Catering Enquiry</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleWhatsAppEnquiry()}
+              className="px-6 py-3.5 rounded-2xl bg-[#25D366] hover:bg-[#20BD5A] active:scale-95 text-white font-black text-sm sm:text-base shadow-lg flex items-center justify-center gap-2 cursor-pointer transition-all"
+            >
+              <MessageSquare className="w-4 h-4" />
+              <span>WhatsApp Catering Desk</span>
+            </button>
+
+            <a
+              href="tel:+919121288450"
+              className="px-6 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all border border-white/20 text-center"
+            >
+              <PhoneCall className="w-3.5 h-3.5 text-amber-300" />
+              <span>Direct Call: +91 91212 88450</span>
+            </a>
+          </div>
+        </div>
+      </section>
+
+      {/* ========================================================= */}
       {/* 4. CUSTOMER REVIEWS: 3-COLUMN GRID ON DESKTOP (FULL WIDTH)*/}
       {/* ========================================================= */}
       <section className="w-full bg-[#FAF5EC]/30 py-8 sm:py-12 lg:py-16 px-4 sm:px-8">
@@ -510,7 +711,7 @@ export const CateringPage = () => {
             </span>
           </div>
 
-          {/* Multi-column grid on desktop! */}
+          {/* Multi-column grid on desktop */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5 lg:gap-8">
             {customerReviews.map((rev) => (
               <div
@@ -618,9 +819,7 @@ export const CateringPage = () => {
               </button>
             </div>
 
-            {/* ======================================================= */}
-            {/* STEP 1: MEAL TIME & PREFERENCE (Matches Screenshot 3)   */}
-            {/* ======================================================= */}
+            {/* STEP 1: MEAL TIME & PREFERENCE */}
             {eventStep === 1 && (
               <div className="space-y-5 pt-1">
                 {/* Select Meal Time */}
@@ -708,9 +907,7 @@ export const CateringPage = () => {
               </div>
             )}
 
-            {/* ======================================================= */}
-            {/* STEP 2: GUEST COUNT & WHATSAPP CONFIRMATION             */}
-            {/* ======================================================= */}
+            {/* STEP 2: GUEST COUNT & WHATSAPP CONFIRMATION */}
             {eventStep === 2 && (
               <div className="space-y-4 animate-in fade-in duration-200 pt-1">
                 {/* Selected Package Badge & Quick Back */}
@@ -814,6 +1011,277 @@ export const CateringPage = () => {
                   </button>
                 </div>
               </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* =========================================================== */}
+      {/* 7. DEDICATED CATERING ENQUIRY MODAL                         */}
+      {/* =========================================================== */}
+      {isEnquiryModalOpen && (
+        <div
+          className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-xs animate-in fade-in duration-200 p-0 sm:p-4"
+          onClick={() => setIsEnquiryModalOpen(false)}
+        >
+          <div
+            className="bg-white rounded-t-[32px] sm:rounded-3xl max-w-lg w-full px-5 pt-4 pb-8 sm:p-7 space-y-4 shadow-2xl border border-slate-200 relative animate-in slide-in-from-bottom duration-250 max-h-[92vh] overflow-y-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Mobile Sheet Drag Handle Pill */}
+            <div className="w-12 h-1.5 bg-slate-300 rounded-full mx-auto sm:hidden my-1" />
+
+            {/* Modal Header */}
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center border border-amber-200 shadow-2xs">
+                  <ClipboardList className="w-5 h-5 text-amber-700" />
+                </div>
+                <div>
+                  <h3 className="text-base sm:text-lg font-black text-slate-900 tracking-tight">
+                    Catering & Bulk Food Enquiry
+                  </h3>
+                  <p className="text-[11px] text-slate-500 font-medium">
+                    Hyderabad's trusted caterer • Quick quote & callback
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsEnquiryModalOpen(false)}
+                className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center cursor-pointer transition-colors active:scale-95"
+                title="Close enquiry modal"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {isEnquirySubmitted ? (
+              /* Success Confirmation State */
+              <div className="py-6 sm:py-8 text-center space-y-4 animate-in zoom-in-95 duration-200">
+                <div className="w-16 h-16 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto shadow-inner">
+                  <CheckCircle2 className="w-9 h-9" />
+                </div>
+                <div className="space-y-1.5">
+                  <h4 className="text-xl sm:text-2xl font-black text-slate-900">Enquiry Received!</h4>
+                  <p className="text-xs sm:text-sm text-slate-600 max-w-sm mx-auto leading-relaxed">
+                    Thank you, <span className="font-bold text-slate-900">{enquiryForm.name}</span>! Our Senior Catering Manager is preparing your customized proposal and will call you on <span className="font-bold text-slate-900">{enquiryForm.phone}</span> within 15 minutes.
+                  </p>
+                </div>
+
+                <div className="p-3.5 bg-amber-50/80 rounded-2xl border border-amber-200 text-left text-xs space-y-1 max-w-sm mx-auto">
+                  <div className="flex justify-between font-bold text-slate-700">
+                    <span>Occasion:</span>
+                    <span className="text-[#7D0A14]">{enquiryForm.occasion}</span>
+                  </div>
+                  <div className="flex justify-between font-bold text-slate-700">
+                    <span>Guests:</span>
+                    <span className="text-[#7D0A14]">{enquiryForm.guests} Guests ({enquiryForm.preference})</span>
+                  </div>
+                  <div className="flex justify-between font-bold text-slate-700">
+                    <span>Target Date:</span>
+                    <span className="text-[#7D0A14]">{enquiryForm.date || 'Upcoming'} ({enquiryForm.mealTime})</span>
+                  </div>
+                </div>
+
+                <div className="pt-2 flex flex-col gap-2.5 max-w-xs mx-auto">
+                  <button
+                    type="button"
+                    onClick={() => handleWhatsAppEnquiry()}
+                    className="w-full py-3 rounded-xl bg-[#25D366] hover:bg-[#20BD5A] text-white text-xs sm:text-sm font-black shadow-md flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-98"
+                  >
+                    <MessageSquare className="w-4 h-4" />
+                    <span>Chat on WhatsApp Directly</span>
+                  </button>
+                  <a
+                    href="tel:+919121288450"
+                    className="w-full py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"
+                  >
+                    <Phone className="w-3.5 h-3.5 text-amber-700" />
+                    <span>Call Catering Desk (+91 91212 88450)</span>
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => setIsEnquiryModalOpen(false)}
+                    className="text-xs text-slate-500 hover:text-slate-800 font-semibold underline mt-1 cursor-pointer"
+                  >
+                    Close Window
+                  </button>
+                </div>
+              </div>
+            ) : (
+              /* Interactive Form State */
+              <form onSubmit={handleSubmitEnquiry} className="space-y-4 pt-1">
+                {/* Name & Phone */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="text-[11px] font-black uppercase text-slate-600 tracking-wider block mb-1">
+                      Your Name *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. Ramesh Varma"
+                      value={enquiryForm.name}
+                      onChange={(e) => setEnquiryForm({ ...enquiryForm, name: e.target.value })}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs sm:text-sm font-semibold text-slate-900 bg-[#FAF5EC] focus:outline-none focus:ring-1.5 focus:ring-[#7D0A14]"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[11px] font-black uppercase text-slate-600 tracking-wider block mb-1">
+                      Mobile Number *
+                    </label>
+                    <input
+                      type="tel"
+                      required
+                      placeholder="e.g. 98490 12345"
+                      value={enquiryForm.phone}
+                      onChange={(e) => setEnquiryForm({ ...enquiryForm, phone: e.target.value })}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs sm:text-sm font-semibold text-slate-900 bg-[#FAF5EC] focus:outline-none focus:ring-1.5 focus:ring-[#7D0A14]"
+                    />
+                  </div>
+                </div>
+
+                {/* Occasion Type */}
+                <div>
+                  <label className="text-[11px] font-black uppercase text-slate-600 tracking-wider block mb-1.5">
+                    Occasion Type
+                  </label>
+                  <div className="flex flex-wrap gap-1.5">
+                    {[
+                      'Birthday Party',
+                      'Wedding / Reception',
+                      'Corporate Event',
+                      'Housewarming',
+                      'Pooja / Function',
+                      'Bulk Order by Kg',
+                      'Other'
+                    ].map((occ) => (
+                      <button
+                        key={occ}
+                        type="button"
+                        onClick={() => setEnquiryForm({ ...enquiryForm, occasion: occ })}
+                        className={`px-3 py-1.5 rounded-full text-xs font-bold border transition-all cursor-pointer ${
+                          enquiryForm.occasion === occ
+                            ? 'bg-[#7D0A14] text-white border-[#7D0A14] shadow-xs'
+                            : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                        }`}
+                      >
+                        {occ}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Guests & Date */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="text-[11px] font-black uppercase text-slate-600 tracking-wider block mb-1">
+                      Expected Guests: <span className="text-[#7D0A14] font-black">{enquiryForm.guests}</span>
+                    </label>
+                    <input
+                      type="number"
+                      min="10"
+                      max="5000"
+                      value={enquiryForm.guests}
+                      onChange={(e) => setEnquiryForm({ ...enquiryForm, guests: e.target.value })}
+                      className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm font-semibold text-slate-900 bg-[#FAF5EC] focus:outline-none focus:ring-1.5 focus:ring-[#7D0A14]"
+                    />
+                    <div className="flex gap-1 pt-1.5">
+                      {['25', '50', '100', '250', '500+'].map((g) => (
+                        <button
+                          key={g}
+                          type="button"
+                          onClick={() => setEnquiryForm({ ...enquiryForm, guests: g.replace('+', '') })}
+                          className="flex-1 py-0.5 text-[10px] rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold border border-slate-200"
+                        >
+                          {g}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="text-[11px] font-black uppercase text-slate-600 tracking-wider block mb-1">
+                      Event Date
+                    </label>
+                    <input
+                      type="date"
+                      value={enquiryForm.date}
+                      onChange={(e) => setEnquiryForm({ ...enquiryForm, date: e.target.value })}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs sm:text-sm font-semibold text-slate-900 bg-[#FAF5EC] focus:outline-none focus:ring-1.5 focus:ring-[#7D0A14]"
+                    />
+                  </div>
+                </div>
+
+                {/* Preference & Meal Timing */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="text-[11px] font-black uppercase text-slate-600 tracking-wider block mb-1">
+                      Food Preference
+                    </label>
+                    <select
+                      value={enquiryForm.preference}
+                      onChange={(e) => setEnquiryForm({ ...enquiryForm, preference: e.target.value })}
+                      className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-xs sm:text-sm font-semibold text-slate-900 bg-[#FAF5EC] focus:outline-none focus:ring-1.5 focus:ring-[#7D0A14]"
+                    >
+                      <option value="Both Veg & Non-Veg">Both Veg & Non-Veg</option>
+                      <option value="Pure Vegetarian">Pure Vegetarian</option>
+                      <option value="Non-Vegetarian">Non-Vegetarian Only</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="text-[11px] font-black uppercase text-slate-600 tracking-wider block mb-1">
+                      Meal Timing
+                    </label>
+                    <select
+                      value={enquiryForm.mealTime}
+                      onChange={(e) => setEnquiryForm({ ...enquiryForm, mealTime: e.target.value })}
+                      className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-xs sm:text-sm font-semibold text-slate-900 bg-[#FAF5EC] focus:outline-none focus:ring-1.5 focus:ring-[#7D0A14]"
+                    >
+                      <option value="Lunch">Lunch (12 PM - 3 PM)</option>
+                      <option value="Dinner">Dinner (7 PM - 11 PM)</option>
+                      <option value="Breakfast">Breakfast (7 AM - 10 AM)</option>
+                      <option value="High Tea & Snacks">High Tea & Snacks (4 PM - 7 PM)</option>
+                    </select>
+                  </div>
+                </div>
+
+                {/* Special Notes / Specific Dishes */}
+                <div>
+                  <label className="text-[11px] font-black uppercase text-slate-600 tracking-wider block mb-1">
+                    Special Requirements (Optional)
+                  </label>
+                  <textarea
+                    rows={2}
+                    placeholder="e.g. Need Live Tandoori counter, Banana leaf service, A2 Ghee sweets, Jain food options..."
+                    value={enquiryForm.notes}
+                    onChange={(e) => setEnquiryForm({ ...enquiryForm, notes: e.target.value })}
+                    className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm font-medium text-slate-900 bg-[#FAF5EC] focus:outline-none focus:ring-1.5 focus:ring-[#7D0A14] resize-none"
+                  />
+                </div>
+
+                {/* Actions */}
+                <div className="space-y-2 pt-2">
+                  <button
+                    type="submit"
+                    className="w-full py-3.5 rounded-2xl bg-[#7D0A14] hover:bg-[#60060E] text-white text-xs sm:text-sm font-black shadow-lg shadow-red-950/20 transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-98"
+                  >
+                    <FileText className="w-4 h-4" />
+                    <span>Submit Enquiry & Request Callback</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleWhatsAppEnquiry()}
+                    className="w-full py-3 rounded-2xl bg-[#25D366] hover:bg-[#20BD5A] text-white text-xs sm:text-sm font-black shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-98"
+                  >
+                    <MessageSquare className="w-4 h-4" />
+                    <span>Send via WhatsApp (+91 91212 88450)</span>
+                  </button>
+                </div>
+              </form>
             )}
           </div>
         </div>
