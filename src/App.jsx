@@ -37,7 +37,8 @@ const MainLayout = () => {
         if (
           h.includes('admin') || p.startsWith('/admin') ||
           h.includes('branch') || p.includes('branch') ||
-          h.includes('erp') || p.includes('erp')
+          h.includes('erp') || p.includes('erp') ||
+          h.includes('pos') || p.includes('pos')
         ) {
           setActiveTab('admin');
         } else if (

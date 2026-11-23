@@ -83,6 +83,7 @@ import { DEFAULT_HERO_SLIDES } from './HomePage';
 import { ErpSuite } from '../components/erp/ErpSuite';
 import { EmployeeManager } from '../components/admin/EmployeeManager';
 import { FinanceAccounts } from '../components/admin/FinanceAccounts';
+import { PosBillingTerminal } from '../components/admin/PosBillingTerminal';
 
 export const DEFAULT_SHOPS = [
   {
@@ -247,6 +248,9 @@ export const AdminPage = () => {
       const h = window.location.hash.toLowerCase();
       if (p.includes('/branch') || h.includes('branch')) {
         return 'shop-store-details';
+      }
+      if (p.includes('/pos') || h.includes('pos')) {
+        return 'pos-terminal';
       }
       if (p.includes('/erp') || h.includes('erp')) {
         return 'erp-suite';
@@ -2127,6 +2131,16 @@ export const AdminPage = () => {
       customBadge: null
     },
     {
+      id: 'pos-terminal',
+      label: 'POS Counter Billing',
+      icon: Calculator,
+      badge: 'Live POS',
+      customBadge: {
+        text: 'FAST POS',
+        className: 'bg-emerald-500 text-white font-black'
+      }
+    },
+    {
       id: 'finance-accounts',
       label: 'Finance & Accounts',
       icon: Wallet,
@@ -2286,6 +2300,8 @@ export const AdminPage = () => {
           : adminMode === 'b2b'
           ? 'B2B Wholesale Portal'
           : 'Operations Command Center';
+      case 'pos-terminal':
+        return 'POS Fast Counter Billing';
       case 'orders':
         return 'Orders Management';
       case 'live-monitor':
@@ -2695,8 +2711,23 @@ export const AdminPage = () => {
             )}
           </div>
 
-          {/* Right Actions: ERP, Branch Switcher, New Order, Storefront */}
+          {/* Right Actions: ERP, POS Counter, Branch Switcher, New Order, Storefront */}
           <div className="flex items-center gap-1.5 xl:gap-2 shrink-0">
+            {/* POS Fast Counter Billing Button */}
+            <button
+              type="button"
+              onClick={() => setActiveTab('pos-terminal')}
+              className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl font-black text-xs transition-all shadow-2xs cursor-pointer active:scale-95 border shrink-0 ${
+                activeTab === 'pos-terminal'
+                  ? 'bg-[#7D0A14] text-white border-[#7D0A14] shadow-sm'
+                  : 'bg-emerald-50 hover:bg-emerald-100 border-emerald-300 text-emerald-800'
+              }`}
+              title="Open POS Fast Counter Billing Terminal"
+            >
+              <Calculator className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+              <span>POS Billing</span>
+            </button>
+
             {/* 360° ERP Button (Only shown when not already on ERP Suite) */}
             {activeTab !== 'erp-suite' && (
               <button
@@ -7022,6 +7053,23 @@ export const AdminPage = () => {
                 </div>
               </div>
             </div>
+          )}
+
+          {/* ========================================================= */}
+          {/* POS FAST COUNTER BILLING TERMINAL                         */}
+          {/* ========================================================= */}
+          {activeTab === 'pos-terminal' && (
+            <PosBillingTerminal
+              inventoryList={inventoryList}
+              setInventoryList={setInventoryList}
+              shopsList={shopsList}
+              currentShop={currentShop}
+              setCurrentShop={setCurrentShop}
+              orders={orders}
+              setOrders={setOrders}
+              showToast={showToast}
+              user={user}
+            />
           )}
 
           {/* ========================================================= */}
