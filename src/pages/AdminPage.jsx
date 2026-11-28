@@ -300,6 +300,7 @@ export const AdminPage = () => {
 
   // Mobile sidebar open state
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
 
   // Search & Filter state
   const [searchQuery, setSearchQuery] = useState('');
@@ -2427,27 +2428,45 @@ export const AdminPage = () => {
       {/* 1. STANDALONE LEFT SIDEBAR (SUMADHURA SIGNATURE ROYAL MAROON) */}
       {/* ============================================================= */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 w-72 lg:w-76 xl:w-80 shrink-0 bg-[#3D040A] text-white border-r border-[#52060E] flex flex-col justify-between transition-transform duration-300 lg:static lg:translate-x-0 shadow-2xl ${
+        className={`fixed inset-y-0 left-0 z-50 w-72 shrink-0 bg-[#3D040A] text-white border-r border-[#52060E] flex flex-col justify-between transition-all duration-300 lg:static lg:translate-x-0 shadow-2xl ${
+          isSidebarCollapsed ? 'lg:w-20' : 'lg:w-76 xl:w-80'
+        } ${
           sidebarOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full'
         }`}
       >
         <div className="flex flex-col h-full">
           {/* Sidebar Brand Header */}
-          <div className="p-4 sm:p-5 bg-[#4D060D] border-b border-[#52060E] flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-2xl bg-[#F5A623] text-[#3D040A] flex items-center justify-center font-black text-xl shadow-lg">
+          <div className={`p-4 sm:p-5 bg-[#4D060D] border-b border-[#52060E] flex items-center ${
+            isSidebarCollapsed ? 'lg:flex-col lg:gap-3 lg:px-2 lg:py-4 justify-between' : 'justify-between gap-2'
+          }`}>
+            <div className={`flex items-center gap-3 min-w-0 ${isSidebarCollapsed ? 'lg:justify-center' : ''}`}>
+              <div className="w-10 h-10 rounded-2xl bg-[#F5A623] text-[#3D040A] flex items-center justify-center font-black text-xl shadow-lg shrink-0">
                 <Store className="w-5 h-5 text-[#3D040A]" />
               </div>
-              <div>
+              <div className={isSidebarCollapsed ? 'lg:hidden' : ''}>
                 <div className="flex items-center gap-2">
-                  <h2 className="font-extrabold text-sm text-white tracking-tight">Sumadhura Foods</h2>
+                  <h2 className="font-extrabold text-sm text-white tracking-tight truncate">Sumadhura Foods</h2>
                   <span className="text-[9px] font-black uppercase px-1.5 py-0.5 rounded bg-[#F5A623] text-[#3D040A]">
                     Admin
                   </span>
                 </div>
-                <p className="text-[11px] text-amber-200/80 font-medium">Operations Command Center</p>
+                <p className="text-[11px] text-amber-200/80 font-medium truncate">Operations Command Center</p>
               </div>
             </div>
+
+            {/* Desktop Sidebar Slide / Collapse Toggle Button (< / >) */}
+            <button
+              type="button"
+              onClick={() => setIsSidebarCollapsed((prev) => !prev)}
+              className="hidden lg:flex w-8 h-8 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white items-center justify-center transition-all cursor-pointer shrink-0 shadow-xs active:scale-95"
+              title={isSidebarCollapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}
+            >
+              {isSidebarCollapsed ? (
+                <ChevronRight className="w-4 h-4 text-[#F5A623]" />
+              ) : (
+                <ChevronLeft className="w-4 h-4 text-white" />
+              )}
+            </button>
 
             <button
               onClick={() => setSidebarOpen(false)}
@@ -2463,8 +2482,16 @@ export const AdminPage = () => {
             <div className="space-y-1">
               <button
                 type="button"
-                onClick={() => setBranchesDropdownOpen((prev) => !prev)}
-                className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs sm:text-[13px] font-bold transition-all text-left cursor-pointer ${
+                title="Branches"
+                onClick={() => {
+                  if (isSidebarCollapsed) {
+                    setIsSidebarCollapsed(false);
+                    setBranchesDropdownOpen(true);
+                  } else {
+                    setBranchesDropdownOpen((prev) => !prev);
+                  }
+                }}
+                className={`w-full flex items-center ${isSidebarCollapsed ? 'lg:justify-center lg:px-2' : 'justify-between px-3.5'} py-2.5 rounded-xl text-xs sm:text-[13px] font-bold transition-all text-left cursor-pointer ${
                   activeTab === 'shop-store-details'
                     ? 'bg-gradient-to-r from-[#F5A623] to-[#F5A623]/95 text-[#3D040A] font-black shadow-md scale-[1.01]'
                     : 'text-amber-100/80 hover:bg-white/10 hover:text-white'
@@ -2476,10 +2503,10 @@ export const AdminPage = () => {
                       activeTab === 'shop-store-details' ? 'text-[#3D040A]' : 'text-amber-200/80'
                     }`}
                   />
-                  <span className="truncate">Branches</span>
+                  <span className={`truncate ${isSidebarCollapsed ? 'lg:hidden' : ''}`}>Branches</span>
                 </div>
 
-                <div className="flex items-center gap-1.5 shrink-0 ml-2">
+                <div className={`flex items-center gap-1.5 shrink-0 ml-2 ${isSidebarCollapsed ? 'lg:hidden' : ''}`}>
                   <span
                     className={`text-[10px] font-black px-2 py-0.5 rounded-full ${
                       activeTab === 'shop-store-details'
@@ -2497,7 +2524,7 @@ export const AdminPage = () => {
                 </div>
               </button>
 
-              {branchesDropdownOpen && (
+              {branchesDropdownOpen && !isSidebarCollapsed && (
                 <div className="pl-4 pr-1 py-1 space-y-1">
                   {shopsList.map((shop, idx) => {
                     const branchNum = getBranchNum(shop, idx + 1);
@@ -2568,6 +2595,7 @@ export const AdminPage = () => {
               return (
                 <button
                   key={item.id}
+                  title={item.label}
                   onClick={() => {
                     if (item.href) {
                       window.location.href = item.href;
@@ -2583,7 +2611,7 @@ export const AdminPage = () => {
                     }
                     setSidebarOpen(false);
                   }}
-                  className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs sm:text-[13px] font-bold transition-all text-left cursor-pointer ${
+                  className={`w-full flex items-center ${isSidebarCollapsed ? 'lg:justify-center lg:px-2' : 'justify-between px-3.5'} py-2.5 rounded-xl text-xs sm:text-[13px] font-bold transition-all text-left cursor-pointer ${
                     isActive
                       ? 'bg-gradient-to-r from-[#F5A623] to-[#F5A623]/95 text-[#3D040A] font-black shadow-md scale-[1.01]'
                       : 'text-amber-100/80 hover:bg-white/10 hover:text-white'
@@ -2591,10 +2619,10 @@ export const AdminPage = () => {
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <Icon className={`w-4 h-4 sm:w-5 sm:h-5 shrink-0 ${isActive ? 'text-[#3D040A]' : 'text-amber-200/80'}`} />
-                    <span className="truncate">{item.label}</span>
+                    <span className={`truncate ${isSidebarCollapsed ? 'lg:hidden' : ''}`}>{item.label}</span>
                   </div>
 
-                  <div className="flex items-center gap-1.5 shrink-0 ml-2">
+                  <div className={`flex items-center gap-1.5 shrink-0 ml-2 ${isSidebarCollapsed ? 'lg:hidden' : ''}`}>
                     {item.id === 'b2c-customers' && (
                       <span className={`text-[10px] font-black px-2 py-0.5 rounded-full ${
                         isActive
