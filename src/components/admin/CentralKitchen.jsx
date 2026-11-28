@@ -1,0 +1,900 @@
+import React, { useState, useEffect, useMemo } from 'react';
+import {
+  ChefHat,
+  Utensils,
+  Truck,
+  Store,
+  Plus,
+  CheckCircle2,
+  Clock,
+  Flame,
+  Package,
+  ArrowRight,
+  X,
+  Search,
+  ClipboardList,
+  Thermometer,
+  Trash2
+} from 'lucide-react';
+
+const DEFAULT_BATCHES = [
+  {
+    id: 'CK-B101',
+    itemName: 'Hyderabadi Chicken Dum Biryani (Bulk Handi)',
+    category: 'Main Course',
+    shift: 'Afternoon (11:00 AM)',
+    preparedQty: 60,
+    allocatedQty: 45,
+    unit: 'kg',
+    chef: 'Master Chef Ismail',
+    tempCheck: '72°C Hot-Hold OK',
+    status: 'Ready for Allocation',
+    createdAt: 'Today, 09:30 AM'
+  },
+  {
+    id: 'CK-B102',
+    itemName: 'Idli & Dosa Stone-Ground Batter',
+    category: 'Morning Tiffin',
+    shift: 'Morning (5:00 AM)',
+    preparedQty: 120,
+    allocatedQty: 120,
+    unit: 'kg',
+    chef: 'Chef Venkat Rao',
+    tempCheck: '4.1°C Chilled OK',
+    status: 'Dispatched',
+    createdAt: 'Today, 04:45 AM'
+  },
+  {
+    id: 'CK-B103',
+    itemName: 'Pure Cow Desi Ghee Mysore Pak & Laddu',
+    category: 'Sweets & Desserts',
+    shift: 'Morning (6:30 AM)',
+    preparedQty: 40,
+    allocatedQty: 20,
+    unit: 'kg',
+    chef: 'Chef Narayana',
+    tempCheck: 'Room Ambient OK',
+    status: 'Ready for Allocation',
+    createdAt: 'Today, 07:15 AM'
+  },
+  {
+    id: 'CK-B104',
+    itemName: 'Andhra Gutti Vankaya & Mirchi Ka Salan',
+    category: 'Curries & Gravies',
+    shift: 'Evening (4:00 PM)',
+    preparedQty: 50,
+    allocatedQty: 0,
+    unit: 'kg',
+    chef: 'Chef Lakshmi',
+    tempCheck: 'Cooking in Progress',
+    status: 'Cooking',
+    createdAt: 'Today, 03:20 PM'
+  }
+];
+
+const DEFAULT_ALLOCATIONS = [
+  {
+    id: 'ALLOC-401',
+    batchId: 'CK-B101',
+    itemName: 'Hyderabadi Chicken Dum Biryani (Bulk Handi)',
+    branchId: 'shop1',
+    branchName: 'Branch 1 (Madhapur)',
+    qty: 20,
+    unit: 'kg',
+    driver: 'Ramesh K. (Van #02)',
+    dispatchedAt: '11:15 AM',
+    status: 'Received by Outlet'
+  },
+  {
+    id: 'ALLOC-402',
+    batchId: 'CK-B101',
+    itemName: 'Hyderabadi Chicken Dum Biryani (Bulk Handi)',
+    branchId: 'shop2',
+    branchName: 'Branch 2 (Gachibowli)',
+    qty: 25,
+    unit: 'kg',
+    driver: 'Suresh V. (Van #04)',
+    dispatchedAt: '11:30 AM',
+    status: 'In Transit'
+  },
+  {
+    id: 'ALLOC-403',
+    batchId: 'CK-B103',
+    itemName: 'Pure Cow Desi Ghee Mysore Pak & Laddu',
+    branchId: 'shop3',
+    branchName: 'Branch 3 (Jubilee Hills)',
+    qty: 20,
+    unit: 'kg',
+    driver: 'Praveen T. (Van #01)',
+    dispatchedAt: '09:00 AM',
+    status: 'Received by Outlet'
+  }
+];
+
+const DEFAULT_INDENTS = [
+  {
+    id: 'IND-901',
+    branchId: 'shop3',
+    branchName: 'Branch 3 (Jubilee Hills)',
+    itemName: 'Fresh Paneer Butter Masala Base',
+    qty: 25,
+    unit: 'kg',
+    neededBy: 'Today 6:30 PM',
+    priority: 'Urgent',
+    status: 'Pending'
+  },
+  {
+    id: 'IND-902',
+    branchId: 'shop1',
+    branchName: 'Branch 1 (Madhapur)',
+    itemName: 'Andhra Gongura Pachadi (Retail Jars)',
+    qty: 30,
+    unit: 'kg',
+    neededBy: 'Tomorrow 7:00 AM',
+    priority: 'Normal',
+    status: 'Pending'
+  }
+];
+
+const BATCH_STATUSES = ['Planned', 'Cooking', 'Quality Checked', 'Ready for Allocation', 'Dispatched'];
+
+export const CentralKitchen = ({ shopsList = [], showToast }) => {
+  const [batches, setBatches] = useState(() => {
+    try {
+      const saved = localStorage.getItem('sumadhura_ck_batches');
+      return saved ? JSON.parse(saved) : DEFAULT_BATCHES;
+    } catch {
+      return DEFAULT_BATCHES;
+    }
+  });
+
+  const [allocations, setAllocations] = useState(() => {
+    try {
+      const saved = localStorage.getItem('sumadhura_ck_allocations');
+      return saved ? JSON.parse(saved) : DEFAULT_ALLOCATIONS;
+    } catch {
+      return DEFAULT_ALLOCATIONS;
+    }
+  });
+
+  const [indents, setIndents] = useState(() => {
+    try {
+      const saved = localStorage.getItem('sumadhura_ck_indents');
+      return saved ? JSON.parse(saved) : DEFAULT_INDENTS;
+    } catch {
+      return DEFAULT_INDENTS;
+    }
+  });
+
+  const [activeSubTab, setActiveSubTab] = useState('preparation'); // 'preparation' | 'allocation' | 'indents'
+  const [searchQuery, setSearchQuery] = useState('');
+
+  // Modals
+  const [isNewBatchOpen, setIsNewBatchOpen] = useState(false);
+  const [allocateBatch, setAllocateBatch] = useState(null);
+
+  const [newBatchForm, setNewBatchForm] = useState({
+    itemName: '',
+    category: 'Main Course',
+    shift: 'Morning (5:00 AM)',
+    preparedQty: '25',
+    unit: 'kg',
+    chef: 'Master Chef Ismail',
+    tempCheck: '70°C Hot-Hold OK',
+    status: 'Cooking'
+  });
+
+  const [allocForm, setAllocForm] = useState({
+    branchId: shopsList[0]?.id || 'shop1',
+    qty: '10',
+    driver: 'Ramesh K. (Van #02)'
+  });
+
+  // Persist to localStorage
+  useEffect(() => {
+    try {
+      localStorage.setItem('sumadhura_ck_batches', JSON.stringify(batches));
+    } catch {}
+  }, [batches]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('sumadhura_ck_allocations', JSON.stringify(allocations));
+    } catch {}
+  }, [allocations]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('sumadhura_ck_indents', JSON.stringify(indents));
+    } catch {}
+  }, [indents]);
+
+  // Metrics
+  const stats = useMemo(() => {
+    const activeCooking = batches.filter((b) => b.status === 'Cooking' || b.status === 'Planned').length;
+    const readyCount = batches.filter((b) => b.status === 'Ready for Allocation').length;
+    const totalPrepared = batches.reduce((sum, b) => sum + Number(b.preparedQty || 0), 0);
+    const totalAllocated = allocations.reduce((sum, a) => sum + Number(a.qty || 0), 0);
+    const pendingIndents = indents.filter((i) => i.status === 'Pending').length;
+    return { activeCooking, readyCount, totalPrepared, totalAllocated, pendingIndents };
+  }, [batches, allocations, indents]);
+
+  const handleCreateBatch = (e) => {
+    e.preventDefault();
+    if (!newBatchForm.itemName.trim()) {
+      showToast?.('Please enter dish / preparation item name.', 'error');
+      return;
+    }
+    const created = {
+      id: `CK-B${Math.floor(100 + Math.random() * 899)}`,
+      itemName: newBatchForm.itemName.trim(),
+      category: newBatchForm.category,
+      shift: newBatchForm.shift,
+      preparedQty: Number(newBatchForm.preparedQty) || 10,
+      allocatedQty: 0,
+      unit: newBatchForm.unit,
+      chef: newBatchForm.chef,
+      tempCheck: newBatchForm.tempCheck,
+      status: newBatchForm.status,
+      createdAt: 'Just now'
+    };
+    setBatches([created, ...batches]);
+    setIsNewBatchOpen(false);
+    setNewBatchForm({
+      itemName: '',
+      category: 'Main Course',
+      shift: 'Morning (5:00 AM)',
+      preparedQty: '25',
+      unit: 'kg',
+      chef: 'Master Chef Ismail',
+      tempCheck: '70°C Hot-Hold OK',
+      status: 'Cooking'
+    });
+    showToast?.(`✅ Started Central Kitchen Batch ${created.id}`);
+  };
+
+  const handleBatchStatusChange = (id, nextStatus) => {
+    setBatches(batches.map((b) => (b.id === id ? { ...b, status: nextStatus } : b)));
+    showToast?.(`Batch ${id} marked as ${nextStatus}`);
+  };
+
+  const handleDeleteBatch = (id) => {
+    if (!window.confirm('Remove this preparation batch?')) return;
+    setBatches(batches.filter((b) => b.id !== id));
+    showToast?.('Preparation batch removed', 'info');
+  };
+
+  const handleSubmitAllocation = (e) => {
+    e.preventDefault();
+    if (!allocateBatch) return;
+    const qtyToAlloc = Number(allocForm.qty || 0);
+    const remaining = Number(allocateBatch.preparedQty) - Number(allocateBatch.allocatedQty || 0);
+
+    if (qtyToAlloc <= 0) {
+      showToast?.('Enter a valid allocation quantity.', 'error');
+      return;
+    }
+    if (qtyToAlloc > remaining) {
+      showToast?.(`Only ${remaining} ${allocateBatch.unit} left unallocated in this batch.`, 'error');
+      return;
+    }
+
+    const targetBranch = shopsList.find((s) => s.id === allocForm.branchId) || {
+      id: allocForm.branchId,
+      shortName: allocForm.branchId
+    };
+
+    const newAlloc = {
+      id: `ALLOC-${Date.now().toString().slice(-4)}`,
+      batchId: allocateBatch.id,
+      itemName: allocateBatch.itemName,
+      branchId: targetBranch.id,
+      branchName: targetBranch.shortName || targetBranch.name,
+      qty: qtyToAlloc,
+      unit: allocateBatch.unit,
+      driver: allocForm.driver,
+      dispatchedAt: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }),
+      status: 'In Transit'
+    };
+
+    setAllocations([newAlloc, ...allocations]);
+    setBatches(
+      batches.map((b) => {
+        if (b.id !== allocateBatch.id) return b;
+        const newAllocated = Number(b.allocatedQty || 0) + qtyToAlloc;
+        return {
+          ...b,
+          allocatedQty: newAllocated,
+          status: newAllocated >= Number(b.preparedQty) ? 'Dispatched' : b.status
+        };
+      })
+    );
+
+    showToast?.(`🚚 Allocated ${qtyToAlloc} ${allocateBatch.unit} to ${newAlloc.branchName}!`);
+    setAllocateBatch(null);
+  };
+
+  const handleAllocationStatus = (allocId, nextStatus) => {
+    setAllocations(allocations.map((a) => (a.id === allocId ? { ...a, status: nextStatus } : a)));
+    showToast?.(`Allocation ${allocId} updated to ${nextStatus}`);
+  };
+
+  const handleApproveIndent = (indent) => {
+    const newBatch = {
+      id: `CK-B${Math.floor(100 + Math.random() * 899)}`,
+      itemName: indent.itemName,
+      category: 'Branch Indent Prep',
+      shift: 'Priority Dispatch',
+      preparedQty: indent.qty,
+      allocatedQty: 0,
+      unit: indent.unit,
+      chef: 'Master Chef Ismail',
+      tempCheck: 'Prep Started',
+      status: 'Cooking',
+      createdAt: 'From Indent ' + indent.id
+    };
+    setBatches([newBatch, ...batches]);
+    setIndents(indents.map((i) => (i.id === indent.id ? { ...i, status: 'Approved & In Prep' } : i)));
+    setActiveSubTab('preparation');
+    showToast?.(`🍳 Approved ${indent.id} and created Batch ${newBatch.id}!`);
+  };
+
+  const filteredBatches = batches.filter((b) => {
+    const q = searchQuery.toLowerCase().trim();
+    if (!q) return true;
+    return (
+      b.itemName.toLowerCase().includes(q) ||
+      b.id.toLowerCase().includes(q) ||
+      b.chef.toLowerCase().includes(q) ||
+      b.category.toLowerCase().includes(q)
+    );
+  });
+
+  return (
+    <div className="space-y-5 animate-in fade-in duration-200">
+      {/* ============================================================= */}
+      {/* TOP HEADER                                                    */}
+      {/* ============================================================= */}
+      <div className="bg-white rounded-3xl border border-[#EDE1D1] p-5 sm:p-6 shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div className="flex items-center gap-3.5">
+          <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#7D0A14] to-[#4D060E] text-amber-300 flex items-center justify-center shadow-md shrink-0">
+            <Flame className="w-6 h-6" />
+          </div>
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="px-2.5 py-0.5 rounded-md bg-[#7D0A14]/10 text-[#7D0A14] text-[10px] font-black uppercase tracking-wider border border-[#7D0A14]/20">
+                CENTRAL KITCHEN HUB
+              </span>
+              <span className="text-xs font-semibold text-slate-400">
+                • Food Preparation &amp; Outlet Allocation
+              </span>
+            </div>
+            <h2 className="text-xl sm:text-2xl font-black text-[#3D040A] tracking-tight mt-0.5">
+              Central Kitchen Operations
+            </h2>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setIsNewBatchOpen(true)}
+          className="px-5 py-3 rounded-2xl bg-[#7D0A14] hover:bg-[#60060E] text-white text-xs sm:text-sm font-black shadow-lg shadow-red-950/20 flex items-center gap-2 cursor-pointer transition-all active:scale-95 shrink-0"
+        >
+          <Plus className="w-4 h-4 text-amber-300" />
+          <span>New Preparation Batch</span>
+        </button>
+      </div>
+
+      {/* ============================================================= */}
+      {/* KPI SUMMARY CARDS                                             */}
+      {/* ============================================================= */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="bg-white rounded-2xl border border-[#EDE1D1] p-4 shadow-2xs">
+          <div className="flex items-center justify-between text-xs font-bold text-slate-500">
+            <span>Active Prep Batches</span>
+            <Flame className="w-4 h-4 text-amber-600" />
+          </div>
+          <div className="text-2xl font-black text-slate-900 mt-1">{batches.length}</div>
+          <div className="text-[11px] font-semibold text-amber-700 mt-0.5">
+            {stats.activeCooking} cooking • {stats.readyCount} ready
+          </div>
+        </div>
+
+        <div className="bg-white rounded-2xl border border-[#EDE1D1] p-4 shadow-2xs">
+          <div className="flex items-center justify-between text-xs font-bold text-slate-500">
+            <span>Prepared Volume</span>
+            <ChefHat className="w-4 h-4 text-[#7D0A14]" />
+          </div>
+          <div className="text-2xl font-black text-[#7D0A14] mt-1">{stats.totalPrepared} kg</div>
+          <div className="text-[11px] font-semibold text-slate-500 mt-0.5">Across all kitchen shifts</div>
+        </div>
+
+        <div className="bg-white rounded-2xl border border-[#EDE1D1] p-4 shadow-2xs">
+          <div className="flex items-center justify-between text-xs font-bold text-slate-500">
+            <span>Allocated to Outlets</span>
+            <Truck className="w-4 h-4 text-emerald-600" />
+          </div>
+          <div className="text-2xl font-black text-emerald-700 mt-1">{stats.totalAllocated} kg</div>
+          <div className="text-[11px] font-semibold text-slate-500 mt-0.5">{allocations.length} branch dispatches</div>
+        </div>
+
+        <div className="bg-white rounded-2xl border border-[#EDE1D1] p-4 shadow-2xs">
+          <div className="flex items-center justify-between text-xs font-bold text-slate-500">
+            <span>Branch Indents</span>
+            <ClipboardList className="w-4 h-4 text-blue-600" />
+          </div>
+          <div className="text-2xl font-black text-slate-900 mt-1">{stats.pendingIndents}</div>
+          <div className="text-[11px] font-semibold text-blue-700 mt-0.5">Pending outlet requests</div>
+        </div>
+      </div>
+
+      {/* ============================================================= */}
+      {/* SUB-TABS                                                      */}
+      {/* ============================================================= */}
+      <div className="flex flex-wrap items-center gap-2">
+        {[
+          { id: 'preparation', label: 'Food Preparation Batches', count: batches.length, icon: Utensils },
+          { id: 'allocation', label: 'Outlet Allocation & Dispatch', count: allocations.length, icon: Truck },
+          { id: 'indents', label: 'Branch Kitchen Indents', count: stats.pendingIndents, icon: Store }
+        ].map((tab) => {
+          const Icon = tab.icon;
+          const isActive = activeSubTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveSubTab(tab.id)}
+              className={`px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-black flex items-center gap-2 transition-all cursor-pointer border ${
+                isActive
+                  ? 'bg-[#7D0A14] text-white border-[#7D0A14] shadow-sm'
+                  : 'bg-white text-slate-700 border-[#EDE1D1] hover:bg-[#FAF5EC]'
+              }`}
+            >
+              <Icon className="w-4 h-4" />
+              <span>{tab.label}</span>
+              <span
+                className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
+                  isActive ? 'bg-amber-400 text-[#3D040A]' : 'bg-slate-100 text-slate-700'
+                }`}
+              >
+                {tab.count}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* ============================================================= */}
+      {/* TAB 1: FOOD PREPARATION BATCHES                               */}
+      {/* ============================================================= */}
+      {activeSubTab === 'preparation' && (
+        <div className="bg-white rounded-3xl border border-[#EDE1D1] p-5 shadow-xs space-y-4">
+          <div className="relative max-w-md">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              placeholder="Search dish, batch ID, or chef..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full pl-10 pr-4 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm font-semibold bg-[#FAF5EC] focus:outline-none focus:ring-2 focus:ring-[#7D0A14]/25"
+            />
+          </div>
+
+          <div className="space-y-3">
+            {filteredBatches.map((batch) => {
+              const remaining = Math.max(0, Number(batch.preparedQty) - Number(batch.allocatedQty || 0));
+              const pct = Math.min(100, Math.round(((batch.allocatedQty || 0) / batch.preparedQty) * 100));
+
+              return (
+                <div
+                  key={batch.id}
+                  className="p-4 rounded-2xl border border-[#EDE1D1] bg-[#FAF5EC]/40 hover:bg-white transition-all flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+                >
+                  <div className="space-y-1.5 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-mono text-xs font-black text-[#7D0A14] bg-rose-50 px-2 py-0.5 rounded-md border border-rose-200">
+                        {batch.id}
+                      </span>
+                      <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-amber-100 text-amber-900 border border-amber-300">
+                        {batch.shift}
+                      </span>
+                      <span className="text-[11px] font-bold text-slate-500">{batch.category}</span>
+                    </div>
+
+                    <h4 className="text-sm sm:text-base font-black text-slate-900">{batch.itemName}</h4>
+
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600 font-medium">
+                      <span>👨‍🍳 {batch.chef}</span>
+                      <span className="flex items-center gap-1">
+                        <Thermometer className="w-3.5 h-3.5 text-emerald-600" />
+                        {batch.tempCheck}
+                      </span>
+                      <span>
+                        📦 Prepared: <strong>{batch.preparedQty} {batch.unit}</strong> • Remaining:{' '}
+                        <strong className={remaining > 0 ? 'text-[#7D0A14]' : 'text-emerald-700'}>
+                          {remaining} {batch.unit}
+                        </strong>
+                      </span>
+                    </div>
+
+                    {/* Allocation progress bar */}
+                    <div className="w-full max-w-md pt-1">
+                      <div className="flex justify-between text-[10px] font-bold text-slate-500 mb-1">
+                        <span>Outlet Allocation Progress</span>
+                        <span>{batch.allocatedQty || 0} / {batch.preparedQty} {batch.unit} ({pct}%)</span>
+                      </div>
+                      <div className="w-full h-2 rounded-full bg-slate-200 overflow-hidden">
+                        <div
+                          className="h-full bg-gradient-to-r from-[#7D0A14] to-amber-500 rounded-full transition-all"
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Actions */}
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <select
+                      value={batch.status}
+                      onChange={(e) => handleBatchStatusChange(batch.id, e.target.value)}
+                      className="px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs font-bold bg-white text-slate-800 cursor-pointer"
+                    >
+                      {BATCH_STATUSES.map((st) => (
+                        <option key={st} value={st}>{st}</option>
+                      ))}
+                    </select>
+
+                    <button
+                      type="button"
+                      disabled={remaining <= 0}
+                      onClick={() => {
+                        setAllocateBatch(batch);
+                        setAllocForm({
+                          branchId: shopsList[0]?.id || 'shop1',
+                          qty: String(Math.min(20, remaining)),
+                          driver: 'Ramesh K. (Van #02)'
+                        });
+                      }}
+                      className={`px-3.5 py-1.5 rounded-xl text-xs font-black flex items-center gap-1.5 transition-all ${
+                        remaining > 0
+                          ? 'bg-[#7D0A14] hover:bg-[#60060E] text-white cursor-pointer shadow-xs'
+                          : 'bg-emerald-100 text-emerald-800 cursor-default'
+                      }`}
+                    >
+                      <Truck className="w-3.5 h-3.5" />
+                      <span>{remaining > 0 ? 'Allocate to Outlet' : 'Fully Allocated'}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteBatch(batch.id)}
+                      className="p-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 cursor-pointer"
+                      title="Delete Batch"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* ============================================================= */}
+      {/* TAB 2: OUTLET ALLOCATION & DISPATCH                           */}
+      {/* ============================================================= */}
+      {activeSubTab === 'allocation' && (
+        <div className="bg-white rounded-3xl border border-[#EDE1D1] p-5 shadow-xs space-y-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <h3 className="text-base font-black text-slate-900">Outlet Allocation Ledger</h3>
+              <p className="text-xs text-slate-500">Live dispatch log from Central Kitchen to Branch 1, Branch 2 &amp; Branch 3</p>
+            </div>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="border-b border-slate-200 text-slate-500 uppercase text-[10px] font-black">
+                  <th className="py-3 px-3">Alloc ID</th>
+                  <th className="py-3 px-3">Prepared Item</th>
+                  <th className="py-3 px-3">Target Outlet</th>
+                  <th className="py-3 px-3">Qty</th>
+                  <th className="py-3 px-3">Fleet / Dispatch</th>
+                  <th className="py-3 px-3">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {allocations.map((a) => (
+                  <tr key={a.id} className="hover:bg-[#FAF5EC]/40">
+                    <td className="py-3 px-3 font-mono font-black text-[#7D0A14]">{a.id}</td>
+                    <td className="py-3 px-3 font-bold text-slate-900">
+                      {a.itemName}
+                      <div className="text-[10px] text-slate-400 font-mono">Batch: {a.batchId}</div>
+                    </td>
+                    <td className="py-3 px-3 font-bold text-slate-800">{a.branchName}</td>
+                    <td className="py-3 px-3 font-black text-[#7D0A14]">{a.qty} {a.unit}</td>
+                    <td className="py-3 px-3 text-slate-600">
+                      {a.driver}
+                      <div className="text-[10px] text-slate-400">{a.dispatchedAt}</div>
+                    </td>
+                    <td className="py-3 px-3">
+                      <select
+                        value={a.status}
+                        onChange={(e) => handleAllocationStatus(a.id, e.target.value)}
+                        className={`px-2.5 py-1 rounded-xl text-[11px] font-black border cursor-pointer ${
+                          a.status === 'Received by Outlet'
+                            ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                            : 'bg-amber-50 text-amber-800 border-amber-200'
+                        }`}
+                      >
+                        <option>Allocated</option>
+                        <option>In Transit</option>
+                        <option>Received by Outlet</option>
+                      </select>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* ============================================================= */}
+      {/* TAB 3: BRANCH KITCHEN INDENTS                                 */}
+      {/* ============================================================= */}
+      {activeSubTab === 'indents' && (
+        <div className="bg-white rounded-3xl border border-[#EDE1D1] p-5 shadow-xs space-y-4">
+          <div>
+            <h3 className="text-base font-black text-slate-900">Incoming Branch Kitchen Indents</h3>
+            <p className="text-xs text-slate-500">Approve store requests to immediately queue a Central Kitchen preparation batch</p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {indents.map((ind) => (
+              <div key={ind.id} className="p-4 rounded-2xl border border-[#EDE1D1] bg-[#FAF5EC]/50 flex flex-col justify-between gap-3">
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between">
+                    <span className="font-mono text-xs font-black text-[#7D0A14]">{ind.id}</span>
+                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
+                      ind.priority === 'Urgent' ? 'bg-rose-100 text-rose-800' : 'bg-blue-100 text-blue-800'
+                    }`}>
+                      {ind.priority}
+                    </span>
+                  </div>
+                  <div className="text-sm font-black text-slate-900">{ind.itemName}</div>
+                  <div className="text-xs text-slate-600 font-semibold">
+                    🏪 {ind.branchName} • 📦 {ind.qty} {ind.unit} • ⏰ {ind.neededBy}
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between pt-2 border-t border-slate-200">
+                  <span className="text-xs font-bold text-slate-600">Status: {ind.status}</span>
+                  {ind.status === 'Pending' && (
+                    <button
+                      type="button"
+                      onClick={() => handleApproveIndent(ind)}
+                      className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black cursor-pointer"
+                    >
+                      Approve &amp; Start Prep
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* ============================================================= */}
+      {/* MODAL: NEW PREPARATION BATCH                                  */}
+      {/* ============================================================= */}
+      {isNewBatchOpen && (
+        <div
+          className="fixed inset-0 z-[110] bg-black/70 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setIsNewBatchOpen(false)}
+        >
+          <div
+            className="bg-white rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-2xl border border-slate-200"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <h3 className="text-base font-black text-slate-900">New Central Kitchen Preparation Batch</h3>
+              <button
+                type="button"
+                onClick={() => setIsNewBatchOpen(false)}
+                className="w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleCreateBatch} className="space-y-3 text-xs">
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Dish / Food Item *</label>
+                <input
+                  type="text"
+                  required
+                  value={newBatchForm.itemName}
+                  onChange={(e) => setNewBatchForm({ ...newBatchForm, itemName: e.target.value })}
+                  placeholder="e.g. Hyderabadi Mutton Dum Biryani / Fresh Chicken Cut"
+                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 font-semibold bg-[#FAF5EC]"
+                />
+              </div>
+
+              <div className="grid grid-cols-3 gap-3">
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Prepared Qty *</label>
+                  <input
+                    type="number"
+                    min="1"
+                    required
+                    value={newBatchForm.preparedQty}
+                    onChange={(e) => setNewBatchForm({ ...newBatchForm, preparedQty: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 font-black bg-[#FAF5EC]"
+                  />
+                </div>
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Unit</label>
+                  <select
+                    value={newBatchForm.unit}
+                    onChange={(e) => setNewBatchForm({ ...newBatchForm, unit: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 font-semibold bg-[#FAF5EC]"
+                  >
+                    <option value="kg">kg</option>
+                    <option value="grams">grams</option>
+                    <option value="Litres">Litres</option>
+                    <option value="Trays">Trays</option>
+                    <option value="Boxes">Boxes</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Kitchen Shift</label>
+                  <select
+                    value={newBatchForm.shift}
+                    onChange={(e) => setNewBatchForm({ ...newBatchForm, shift: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 font-semibold bg-[#FAF5EC]"
+                  >
+                    <option>Morning (5:00 AM)</option>
+                    <option>Afternoon (11:00 AM)</option>
+                    <option>Evening (4:00 PM)</option>
+                    <option>Night (7:00 PM)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Head Chef / Station</label>
+                  <input
+                    type="text"
+                    value={newBatchForm.chef}
+                    onChange={(e) => setNewBatchForm({ ...newBatchForm, chef: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 font-semibold bg-[#FAF5EC]"
+                  />
+                </div>
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Status</label>
+                  <select
+                    value={newBatchForm.status}
+                    onChange={(e) => setNewBatchForm({ ...newBatchForm, status: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 font-semibold bg-[#FAF5EC]"
+                  >
+                    {BATCH_STATUSES.map((s) => (
+                      <option key={s}>{s}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setIsNewBatchOpen(false)}
+                  className="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 font-bold"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2 rounded-xl bg-[#7D0A14] text-white font-black cursor-pointer hover:bg-[#60060E]"
+                >
+                  Create Batch
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ============================================================= */}
+      {/* MODAL: ALLOCATE BATCH TO OUTLET                               */}
+      {/* ============================================================= */}
+      {allocateBatch && (
+        <div
+          className="fixed inset-0 z-[110] bg-black/70 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setAllocateBatch(null)}
+        >
+          <div
+            className="bg-white rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl border border-slate-200"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <h3 className="text-base font-black text-slate-900">Allocate to Outlet</h3>
+              <button
+                type="button"
+                onClick={() => setAllocateBatch(null)}
+                className="w-7 h-7 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmitAllocation} className="space-y-3 text-xs">
+              <div className="p-3 rounded-xl bg-[#FAF5EC] border border-[#EDE1D1]">
+                <div className="font-black text-slate-900">{allocateBatch.itemName}</div>
+                <div className="text-slate-600 mt-0.5">
+                  Available to allocate:{' '}
+                  <strong className="text-[#7D0A14]">
+                    {Number(allocateBatch.preparedQty) - Number(allocateBatch.allocatedQty || 0)} {allocateBatch.unit}
+                  </strong>
+                </div>
+              </div>
+
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Select Target Branch / Outlet *</label>
+                <select
+                  value={allocForm.branchId}
+                  onChange={(e) => setAllocForm({ ...allocForm, branchId: e.target.value })}
+                  className="w-full px-3 py-2.5 rounded-xl border border-slate-200 font-bold bg-[#FAF5EC]"
+                >
+                  {shopsList.map((shop) => (
+                    <option key={shop.id} value={shop.id}>
+                      📍 {shop.shortName || shop.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">
+                    Quantity ({allocateBatch.unit}) *
+                  </label>
+                  <input
+                    type="number"
+                    min="1"
+                    max={Number(allocateBatch.preparedQty) - Number(allocateBatch.allocatedQty || 0)}
+                    required
+                    value={allocForm.qty}
+                    onChange={(e) => setAllocForm({ ...allocForm, qty: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 font-black text-[#7D0A14] bg-[#FAF5EC]"
+                  />
+                </div>
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Dispatch Van / Rider</label>
+                  <input
+                    type="text"
+                    value={allocForm.driver}
+                    onChange={(e) => setAllocForm({ ...allocForm, driver: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 font-semibold bg-[#FAF5EC]"
+                  />
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                className="w-full py-3 rounded-xl bg-[#7D0A14] hover:bg-[#60060E] text-white font-black cursor-pointer flex items-center justify-center gap-2"
+              >
+                <Truck className="w-4 h-4 text-amber-300" />
+                <span>Confirm &amp; Dispatch to Outlet</span>
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

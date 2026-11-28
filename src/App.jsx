@@ -40,7 +40,8 @@ const MainLayout = () => {
           h.includes('erp') || p.includes('erp') ||
           h.includes('pos') || p.includes('pos') ||
           h.includes('barcode') || p.includes('barcode') ||
-          h.includes('catering-leads')
+          h.includes('catering-leads') ||
+          h.includes('central-kitchen')
         ) {
           setActiveTab('admin');
         } else if (

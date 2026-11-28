@@ -86,6 +86,7 @@ import { EmployeeManager } from '../components/admin/EmployeeManager';
 import { PosBillingTerminal } from '../components/admin/PosBillingTerminal';
 import { BarcodeManagement } from '../components/admin/BarcodeManagement';
 import { CateringManagement } from '../components/admin/CateringManagement';
+import { CentralKitchen } from '../components/admin/CentralKitchen';
 
 export const DEFAULT_SHOPS = [
   {
@@ -259,6 +260,9 @@ export const AdminPage = () => {
       }
       if (p.includes('catering-leads') || h.includes('catering-leads')) {
         return 'catering-leads';
+      }
+      if (p.includes('central-kitchen') || h.includes('central-kitchen')) {
+        return 'central-kitchen';
       }
       if (p.includes('/erp') || h.includes('erp')) {
         return 'erp-suite';
@@ -2188,6 +2192,13 @@ export const AdminPage = () => {
       customBadge: null
     },
     {
+      id: 'central-kitchen',
+      label: 'Central Kitchen',
+      icon: Sparkles,
+      badge: 'Prep & Alloc',
+      customBadge: null
+    },
+    {
       id: 'subscriptions',
       label: 'Subscriptions',
       icon: Clock,
@@ -2360,6 +2371,8 @@ export const AdminPage = () => {
         return 'Wholesale Quotations';
       case 'catering-leads':
         return 'Catering & Banquets Desk';
+      case 'central-kitchen':
+        return 'Central Kitchen • Prep & Outlet Allocation';
       case 'products':
         return 'Products & Menu Catalog';
       case 'categories':
@@ -7106,6 +7119,16 @@ export const AdminPage = () => {
               setOrders={setOrders}
               showToast={showToast}
               user={user}
+            />
+          )}
+
+          {/* ========================================================= */}
+          {/* CENTRAL KITCHEN: FOOD PREPARATION & OUTLET ALLOCATION     */}
+          {/* ========================================================= */}
+          {activeTab === 'central-kitchen' && (
+            <CentralKitchen
+              shopsList={shopsList}
+              showToast={showToast}
             />
           )}
 
