@@ -76,7 +76,8 @@ import {
   MoreHorizontal,
   UserPlus,
   ClipboardList,
-  Bike
+  Bike,
+  Barcode
 } from 'lucide-react';
 
 import { DEFAULT_HERO_SLIDES } from './HomePage';
@@ -84,6 +85,7 @@ import { ErpSuite } from '../components/erp/ErpSuite';
 import { EmployeeManager } from '../components/admin/EmployeeManager';
 import { FinanceAccounts } from '../components/admin/FinanceAccounts';
 import { PosBillingTerminal } from '../components/admin/PosBillingTerminal';
+import { BarcodeManagement } from '../components/admin/BarcodeManagement';
 
 export const DEFAULT_SHOPS = [
   {
@@ -251,6 +253,9 @@ export const AdminPage = () => {
       }
       if (p.includes('/pos') || h.includes('pos')) {
         return 'pos-terminal';
+      }
+      if (p.includes('barcode') || h.includes('barcode')) {
+        return 'barcodes';
       }
       if (p.includes('/erp') || h.includes('erp')) {
         return 'erp-suite';
@@ -2206,6 +2211,13 @@ export const AdminPage = () => {
       customBadge: null
     },
     {
+      id: 'barcodes',
+      label: 'Barcode Management',
+      icon: Barcode,
+      badge: 'Code 128',
+      customBadge: null
+    },
+    {
       id: 'b2b-pricing',
       label: 'B2B Pricing',
       icon: Tag,
@@ -2302,6 +2314,8 @@ export const AdminPage = () => {
           : 'Operations Command Center';
       case 'pos-terminal':
         return 'POS Fast Counter Billing';
+      case 'barcodes':
+        return 'Barcode Management';
       case 'orders':
         return 'Orders Management';
       case 'live-monitor':
@@ -7069,6 +7083,18 @@ export const AdminPage = () => {
               setOrders={setOrders}
               showToast={showToast}
               user={user}
+            />
+          )}
+
+          {/* ========================================================= */}
+          {/* BARCODE MANAGEMENT & PRICE STICKER GENERATOR              */}
+          {/* ========================================================= */}
+          {activeTab === 'barcodes' && (
+            <BarcodeManagement
+              inventoryList={inventoryList}
+              setInventoryList={setInventoryList}
+              currentShop={currentShop}
+              showToast={showToast}
             />
           )}
 

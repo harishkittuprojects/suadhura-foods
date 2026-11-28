@@ -167,8 +167,8 @@ export const PosBillingTerminal = ({
   // Product categories for quick filter buttons
   const categories = ['All', 'Dairy', 'Vegetables', 'Fruits', 'Oils & Ghee', 'Groceries', 'Catering'];
 
-  // Filter products by category and search query
-  const filteredProducts = inventoryList.filter((item) => {
+  // Filter products by category and search query (including Barcode & SKU)
+  const filteredProducts = inventoryList.filter((item, idx) => {
     const matchesCat =
       selectedCategory === 'All' ||
       item.category?.toLowerCase() === selectedCategory.toLowerCase() ||
@@ -177,10 +177,15 @@ export const PosBillingTerminal = ({
     const q = searchQuery.toLowerCase().trim();
     if (!q) return matchesCat;
 
+    const numericPart = String(item.id || '').replace(/\D/g, '');
+    const defaultBarcode = `89012346${(numericPart || String(idx + 1)).padStart(4, '0').slice(-4)}`;
+    const itemBarcode = (item.barcode || defaultBarcode).toLowerCase();
+
     const matchesSearch =
       item.name?.toLowerCase().includes(q) ||
       item.id?.toLowerCase().includes(q) ||
       item.sku?.toLowerCase().includes(q) ||
+      itemBarcode.includes(q) ||
       item.category?.toLowerCase().includes(q);
 
     return matchesCat && matchesSearch;
