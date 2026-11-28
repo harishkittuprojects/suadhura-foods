@@ -361,10 +361,13 @@ export const PosBillingTerminal = ({
     // 2. CREATE REAL COMPLETED ORDER RECORD IN ORDERS DATABASE
     const newOrder = {
       id: billNumber,
+      type: 'b2c',
       customer: customerInfo.name.trim() || 'Walk-in Counter Guest',
+      contact: customerInfo.phone.trim() || '+91 Counter Guest',
       phone: customerInfo.phone.trim() || '+91 Counter Guest',
       email: 'pos.counter@sumadhurafoods.com',
-      items: posCart.map((i) => `${i.quantity}x ${i.name}`).join(', '),
+      items: posCart.map((i) => ({ ...i, qty: i.quantity })),
+      itemsSummary: posCart.map((i) => `${i.quantity}x ${i.name}`).join(', '),
       itemsDetail: posCart,
       total: grandTotal,
       subtotal: subtotal,
@@ -375,14 +378,17 @@ export const PosBillingTerminal = ({
       roundOff: roundOff,
       status: 'Delivered', // Instantly fulfilled at store counter
       time: 'Just now',
+      timestamp: `${formattedDate} ${formattedTime}`,
       date: nowIso,
       displayDate: `${formattedDate} ${formattedTime}`,
+      deliverySlot: `POS Counter (${currentBranch.name})`,
       channel: 'POS Counter',
       source: `Store Counter (${currentBranch.name})`,
       branchId: activeBranchId,
       branchName: currentBranch.name,
       cashier: cashierName,
       paymentMode: paymentMethod.toUpperCase(),
+      paymentMethod: paymentMethod.toUpperCase(),
       paymentStatus: 'Paid',
       cashTendered: paymentMethod === 'cash' ? Number(cashTendered || grandTotal) : null,
       changeReturned: paymentMethod === 'cash' ? changeDue : null

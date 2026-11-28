@@ -4492,7 +4492,7 @@ export const AdminPage = () => {
                             {order.type === 'b2b' ? 'B2B Wholesale' : 'B2C Retail'}
                           </span>
                           <div className="font-extrabold text-[#3D040A] mt-1">{order.id}</div>
-                          <div className="text-[10px] text-slate-400">{order.timestamp}</div>
+                          <div className="text-[10px] text-slate-400">{order.timestamp || order.displayDate || order.time}</div>
                         </td>
 
                         <td className="p-3">
@@ -4502,19 +4502,29 @@ export const AdminPage = () => {
                               GSTIN: {order.gstin}
                             </div>
                           )}
-                          <div className="text-[10px] text-slate-500 line-clamp-1">{order.contact}</div>
+                          <div className="text-[10px] text-slate-500 line-clamp-1">{order.contact || order.phone}</div>
                         </td>
 
                         <td className="p-3 max-w-xs">
                           <div className="space-y-0.5">
-                            {order.items.map((item, idx) => (
-                              <div key={idx} className="text-[11px] text-slate-700">
-                                <span className="font-bold">{item.qty}x</span> {item.name}
-                              </div>
-                            ))}
+                            {Array.isArray(order.items) ? (
+                              order.items.map((item, idx) => (
+                                <div key={idx} className="text-[11px] text-slate-700">
+                                  <span className="font-bold">{item.qty ?? item.quantity ?? 1}x</span> {item.name}
+                                </div>
+                              ))
+                            ) : Array.isArray(order.itemsDetail) ? (
+                              order.itemsDetail.map((item, idx) => (
+                                <div key={idx} className="text-[11px] text-slate-700">
+                                  <span className="font-bold">{item.qty ?? item.quantity ?? 1}x</span> {item.name}
+                                </div>
+                              ))
+                            ) : (
+                              <div className="text-[11px] text-slate-700">{String(order.items || 'Counter Order')}</div>
+                            )}
                           </div>
                           <div className="text-[10px] text-[#7D0A14] font-bold mt-1">
-                            Slot: {order.deliverySlot}
+                            Slot: {order.deliverySlot || order.slot || order.source || 'Counter'}
                           </div>
                         </td>
 
