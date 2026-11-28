@@ -83,6 +83,8 @@ const DEFAULT_ALLOCATIONS = [
     unit: 'kg',
     driver: 'Ramesh K. (Van #02)',
     dispatchedAt: '11:15 AM',
+    expectedArrival: '11:40 AM',
+    slaStatus: 'On-Time',
     status: 'Received by Outlet'
   },
   {
@@ -95,6 +97,8 @@ const DEFAULT_ALLOCATIONS = [
     unit: 'kg',
     driver: 'Suresh V. (Van #04)',
     dispatchedAt: '11:30 AM',
+    expectedArrival: '12:00 PM',
+    slaStatus: 'On-Time',
     status: 'In Transit'
   },
   {
@@ -107,6 +111,8 @@ const DEFAULT_ALLOCATIONS = [
     unit: 'kg',
     driver: 'Praveen T. (Van #01)',
     dispatchedAt: '09:00 AM',
+    expectedArrival: '09:25 AM',
+    slaStatus: 'On-Time',
     status: 'Received by Outlet'
   }
 ];
@@ -188,7 +194,8 @@ export const CentralKitchen = ({ shopsList = [], showToast }) => {
   const [allocForm, setAllocForm] = useState({
     branchId: shopsList[0]?.id || 'shop1',
     qty: '10',
-    driver: 'Ramesh K. (Van #02)'
+    driver: 'Ramesh K. (Van #02)',
+    expectedArrival: 'Within 30 mins'
   });
 
   // Persist to localStorage
@@ -295,6 +302,8 @@ export const CentralKitchen = ({ shopsList = [], showToast }) => {
       unit: allocateBatch.unit,
       driver: allocForm.driver,
       dispatchedAt: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }),
+      expectedArrival: allocForm.expectedArrival || 'Within 30 mins',
+      slaStatus: 'On-Time',
       status: 'In Transit'
     };
 
@@ -661,7 +670,7 @@ export const CentralKitchen = ({ shopsList = [], showToast }) => {
                   <th className="py-3 px-3">Prepared Item</th>
                   <th className="py-3 px-3">Target Outlet</th>
                   <th className="py-3 px-3">Qty</th>
-                  <th className="py-3 px-3">Fleet / Dispatch</th>
+                  <th className="py-3 px-3">Fleet / Dispatch &amp; On-Time SLA</th>
                   <th className="py-3 px-3">Status</th>
                 </tr>
               </thead>
@@ -676,8 +685,15 @@ export const CentralKitchen = ({ shopsList = [], showToast }) => {
                     <td className="py-3 px-3 font-bold text-slate-800">{a.branchName}</td>
                     <td className="py-3 px-3 font-black text-[#7D0A14]">{a.qty} {a.unit}</td>
                     <td className="py-3 px-3 text-slate-600">
-                      {a.driver}
-                      <div className="text-[10px] text-slate-400">{a.dispatchedAt}</div>
+                      <div className="font-semibold">{a.driver}</div>
+                      <div className="text-[10px] text-slate-500 flex items-center gap-1.5 mt-0.5">
+                        <span>Sent: {a.dispatchedAt}</span>
+                        <span>•</span>
+                        <span>ETA: {a.expectedArrival || '30 mins'}</span>
+                        <span className="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 font-black border border-emerald-200">
+                          ✓ {a.slaStatus || 'On-Time'}
+                        </span>
+                      </div>
                     </td>
                     <td className="py-3 px-3">
                       <select
@@ -1045,6 +1061,17 @@ export const CentralKitchen = ({ shopsList = [], showToast }) => {
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 font-semibold bg-[#FAF5EC]"
                   />
                 </div>
+              </div>
+
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Target Branch Arrival (On-Time SLA)</label>
+                <input
+                  type="text"
+                  value={allocForm.expectedArrival}
+                  onChange={(e) => setAllocForm({ ...allocForm, expectedArrival: e.target.value })}
+                  placeholder="e.g. 11:45 AM / Within 30 mins"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 font-semibold bg-[#FAF5EC]"
+                />
               </div>
 
               <button
