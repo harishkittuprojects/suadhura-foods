@@ -14,7 +14,8 @@ import {
   Search,
   ClipboardList,
   Thermometer,
-  Trash2
+  Trash2,
+  Zap
 } from 'lucide-react';
 
 const DEFAULT_BATCHES = [
@@ -162,7 +163,15 @@ const DEFAULT_TRANSFERS = [
 
 const BATCH_STATUSES = ['Planned', 'Cooking', 'Quality Checked', 'Ready for Allocation', 'Dispatched'];
 
-export const CentralKitchen = ({ shopsList = [], showToast }) => {
+export const CentralKitchen = ({ shopsList = [], orders = [], inventoryList = [], showToast }) => {
+  const [isAutoEntryEnabled, setIsAutoEntryEnabled] = useState(() => {
+    try {
+      const saved = localStorage.getItem('sumadhura_ck_auto_entry');
+      return saved !== null ? JSON.parse(saved) : true;
+    } catch {
+      return true;
+    }
+  });
   const [batches, setBatches] = useState(() => {
     try {
       const saved = localStorage.getItem('sumadhura_ck_batches_manual');
@@ -262,15 +271,201 @@ export const CentralKitchen = ({ shopsList = [], showToast }) => {
 
   useEffect(() => {
     try {
-      localStorage.setItem('sumadhura_ck_indents_manual', JSON.stringify(indents));
-    } catch {}
-  }, [indents]);
-
-  useEffect(() => {
-    try {
       localStorage.setItem('sumadhura_ck_transfers_manual', JSON.stringify(transfers));
     } catch {}
   }, [transfers]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('sumadhura_ck_auto_entry', JSON.stringify(isAutoEntryEnabled));
+    } catch {}
+  }, [isAutoEntryEnabled]);
+
+  // =========================================================================
+  // AUTOMATED ENTRY ENGINE (Orders + Low Stock + Branch Surplus Balancing)
+  // =========================================================================
+  const runAutomatedKitchenSync = (manualTrigger = false) => {
+    if (!isAutoEntryEnabled && !manualTrigger) return;
+
+    let addedBatches = 0;
+    let addedTransfers = 0;
+    let addedAllocs = 0;
+
+    const nowTime = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+
+    // 1. Auto-create Prep Batches & Branch Allocations from Low-Stock / Ordered items
+    const nextBatches = [...batches];
+    const nextAllocs = [...allocations];
+
+    const lowStockItems = (inventoryList || []).filter((item) => {
+      const qty = Number(item.stock ?? item.stockQuantity ?? 50);
+      return qty <= 30 || item.inStock === false;
+    });
+
+    // Also pull items from latest 5 live orders
+    const recentOrderItems = [];
+    (orders || []).slice(0, 5).forEach((ord) => {
+      const list = Array.isArray(ord.items) ? ord.items : Array.isArray(ord.itemsDetail) ? ord.itemsDetail : [];
+      list.forEach((it) => {
+        if (it?.name) recentOrderItems.push({ name: it.name, qty: Number(it.qty || it.quantity || 1), branchId: ord.branchId || shopsList[0]?.id || 'shop1' });
+      });
+    });
+
+    lowStockItems.slice(0, 4).forEach((item, idx) => {
+      const exists = nextBatches.some(
+        (b) => b.itemName.toLowerCase() === item.name.toLowerCase() && b.status !== 'Dispatched'
+      );
+      if (!exists) {
+        const batchId = `AUTO-CK-${Date.now().toString().slice(-4)}${idx}`;
+        const prepQty = 30;
+        const targetBranch = shopsList[idx % Math.max(1, shopsList.length)] || { id: 'shop1', shortName: 'Branch 1 (Madhapur)' };
+        nextBatches.unshift({
+          id: batchId,
+          itemName: item.name,
+          category: item.category || 'Auto-Replenish',
+          shift: 'Automated Trigger',
+          preparedQty: prepQty,
+          allocatedQty: 15,
+          unit: item.unit || 'kg',
+          chef: 'Auto Kitchen Queue',
+          tempCheck: 'SLA Active • On-Time',
+          status: 'Ready for Allocation',
+          isAutomated: true,
+          createdAt: `Auto • ${nowTime}`
+        });
+        nextAllocs.unshift({
+          id: `AUTO-ALC-${Date.now().toString().slice(-4)}${idx}`,
+          batchId,
+          itemName: item.name,
+          branchId: targetBranch.id,
+          branchName: targetBranch.shortName || targetBranch.name,
+          qty: 15,
+          unit: item.unit || 'kg',
+          driver: 'Auto-Assigned Fleet',
+          dispatchedAt: nowTime,
+          expectedArrival: 'Within 30 mins',
+          slaStatus: 'On-Time',
+          isAutomated: true,
+          status: 'Allocated'
+        });
+        addedBatches++;
+        addedAllocs++;
+      }
+    });
+
+    recentOrderItems.slice(0, 3).forEach((oi, idx) => {
+      const exists = nextBatches.some(
+        (b) => b.itemName.toLowerCase() === oi.name.toLowerCase() && b.status !== 'Dispatched'
+      );
+      if (!exists) {
+        const batchId = `AUTO-ORD-${Date.now().toString().slice(-4)}${idx}`;
+        const targetBranch = shopsList.find((s) => s.id === oi.branchId) || shopsList[0] || { id: 'shop1', shortName: 'Branch 1 (Madhapur)' };
+        nextBatches.unshift({
+          id: batchId,
+          itemName: oi.name,
+          category: 'Live Order Prep',
+          shift: 'Instant Demand',
+          preparedQty: Math.max(10, oi.qty * 5),
+          allocatedQty: Math.max(5, oi.qty * 2),
+          unit: 'kg',
+          chef: 'Auto Kitchen Queue',
+          tempCheck: 'On-Time Priority',
+          status: 'Cooking',
+          isAutomated: true,
+          createdAt: `Order Auto • ${nowTime}`
+        });
+        nextAllocs.unshift({
+          id: `AUTO-ALC-O${Date.now().toString().slice(-3)}${idx}`,
+          batchId,
+          itemName: oi.name,
+          branchId: targetBranch.id,
+          branchName: targetBranch.shortName || targetBranch.name,
+          qty: Math.max(5, oi.qty * 2),
+          unit: 'kg',
+          driver: 'Auto-Assigned Rider',
+          dispatchedAt: nowTime,
+          expectedArrival: 'Within 25 mins',
+          slaStatus: 'On-Time',
+          isAutomated: true,
+          status: 'In Transit'
+        });
+        addedBatches++;
+        addedAllocs++;
+      }
+    });
+
+    // 2. Auto Branch-to-Branch Surplus Transfer (compare branch inventories in shopsList)
+    const nextTransfers = [...transfers];
+    if (shopsList.length >= 2) {
+      const itemMap = new Map();
+      shopsList.forEach((shop) => {
+        (shop.inventory || []).forEach((inv) => {
+          const key = inv.name?.toLowerCase().trim();
+          if (!key) return;
+          if (!itemMap.has(key)) itemMap.set(key, []);
+          itemMap.get(key).push({
+            shop,
+            name: inv.name,
+            stock: Number(inv.stock ?? 0),
+            unit: inv.unit || 'kg'
+          });
+        });
+      });
+
+      itemMap.forEach((entries) => {
+        const sorted = [...entries].sort((a, b) => a.stock - b.stock);
+        const lowest = sorted[0];
+        const highest = sorted[sorted.length - 1];
+        if (lowest && highest && lowest.shop.id !== highest.shop.id && highest.stock - lowest.stock >= 25) {
+          const alreadyExists = nextTransfers.some(
+            (t) =>
+              t.itemName.toLowerCase() === lowest.name.toLowerCase() &&
+              t.toBranchId === lowest.shop.id &&
+              t.status !== 'Received at Branch'
+          );
+          if (!alreadyExists) {
+            const transferQty = Math.max(5, Math.round((highest.stock - lowest.stock) / 3));
+            nextTransfers.unshift({
+              id: `AUTO-TRF-${Date.now().toString().slice(-4)}`,
+              fromBranchId: highest.shop.id,
+              fromBranchName: highest.shop.shortName || highest.shop.name,
+              toBranchId: lowest.shop.id,
+              toBranchName: lowest.shop.shortName || lowest.shop.name,
+              itemName: lowest.name,
+              qty: transferQty,
+              unit: lowest.unit,
+              reason: `Automated surplus balance (${highest.stock} ${lowest.unit} ➔ ${lowest.stock} ${lowest.unit})`,
+              driver: 'Auto-Dispatched Runner',
+              eta: '20 mins (Auto)',
+              createdAt: nowTime,
+              isAutomated: true,
+              status: 'In Transit'
+            });
+            addedTransfers++;
+          }
+        }
+      });
+    }
+
+    if (addedBatches > 0) setBatches(nextBatches);
+    if (addedAllocs > 0) setAllocations(nextAllocs);
+    if (addedTransfers > 0) setTransfers(nextTransfers);
+
+    if (manualTrigger) {
+      if (addedBatches + addedTransfers + addedAllocs > 0) {
+        showToast?.(`⚡ Auto-Entry created ${addedBatches} prep batches, ${addedAllocs} allocations & ${addedTransfers} branch transfers!`);
+      } else {
+        showToast?.('⚡ All branches & kitchen queues are already balanced and synced!', 'info');
+      }
+    }
+  };
+
+  // Run automated entry automatically when Auto-Entry is ON or when orders/inventory change
+  useEffect(() => {
+    if (isAutoEntryEnabled) {
+      runAutomatedKitchenSync(false);
+    }
+  }, [isAutoEntryEnabled, orders?.length, inventoryList?.length]);
 
   // Metrics
   const stats = useMemo(() => {
@@ -535,20 +730,44 @@ export const CentralKitchen = ({ shopsList = [], showToast }) => {
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           <button
             type="button"
+            onClick={() => setIsAutoEntryEnabled((prev) => !prev)}
+            className={`px-3.5 py-2.5 rounded-2xl text-xs font-black flex items-center gap-1.5 cursor-pointer border transition-all ${
+              isAutoEntryEnabled
+                ? 'bg-emerald-50 border-emerald-300 text-emerald-800 shadow-2xs'
+                : 'bg-slate-100 border-slate-200 text-slate-600'
+            }`}
+            title="Toggle automated kitchen prep & branch-to-branch stock balancing"
+          >
+            <Zap className={`w-3.5 h-3.5 ${isAutoEntryEnabled ? 'text-emerald-600 fill-emerald-500' : 'text-slate-400'}`} />
+            <span>Auto-Entry: {isAutoEntryEnabled ? 'ON' : 'OFF'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => runAutomatedKitchenSync(true)}
+            className="px-3.5 py-2.5 rounded-2xl bg-amber-50 hover:bg-amber-100 border border-amber-300 text-[#7D0A14] text-xs font-black flex items-center gap-1.5 cursor-pointer transition-all active:scale-95"
+            title="Scan orders & branch stock to auto-create entries now"
+          >
+            <Zap className="w-3.5 h-3.5 text-amber-600" />
+            <span>Auto-Sync Now</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => setIsTransferModalOpen(true)}
-            className="px-4 py-3 rounded-2xl bg-amber-100 hover:bg-amber-200 border border-amber-300 text-[#3D040A] text-xs sm:text-sm font-black flex items-center gap-1.5 cursor-pointer transition-all active:scale-95"
+            className="px-4 py-2.5 rounded-2xl bg-amber-100 hover:bg-amber-200 border border-amber-300 text-[#3D040A] text-xs font-black flex items-center gap-1.5 cursor-pointer transition-all active:scale-95"
           >
             <ArrowRight className="w-4 h-4 text-[#7D0A14]" />
-            <span>Branch-to-Branch Transfer</span>
+            <span>Branch-to-Branch</span>
           </button>
 
           <button
             type="button"
             onClick={() => setIsNewBatchOpen(true)}
-            className="px-5 py-3 rounded-2xl bg-[#7D0A14] hover:bg-[#60060E] text-white text-xs sm:text-sm font-black shadow-lg shadow-red-950/20 flex items-center gap-2 cursor-pointer transition-all active:scale-95"
+            className="px-4 py-2.5 rounded-2xl bg-[#7D0A14] hover:bg-[#60060E] text-white text-xs font-black shadow-lg shadow-red-950/20 flex items-center gap-2 cursor-pointer transition-all active:scale-95"
           >
             <Plus className="w-4 h-4 text-amber-300" />
-            <span>New Preparation Batch</span>
+            <span>New Batch</span>
           </button>
         </div>
       </div>

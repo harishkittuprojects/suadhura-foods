@@ -7128,6 +7128,8 @@ export const AdminPage = () => {
           {activeTab === 'central-kitchen' && (
             <CentralKitchen
               shopsList={shopsList}
+              orders={orders}
+              inventoryList={inventoryList}
               showToast={showToast}
             />
           )}
