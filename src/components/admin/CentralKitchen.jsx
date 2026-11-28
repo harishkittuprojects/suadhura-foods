@@ -943,8 +943,7 @@ export const CentralKitchen = ({ shopsList = [], showToast }) => {
                 </div>
               </div>
             ))}
-            </div>
-          )}
+          </div>
         </div>
       )}
 
