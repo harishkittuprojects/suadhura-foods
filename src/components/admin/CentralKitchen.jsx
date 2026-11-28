@@ -142,6 +142,24 @@ const DEFAULT_INDENTS = [
   }
 ];
 
+const DEFAULT_TRANSFERS = [
+  {
+    id: 'TRF-201',
+    fromBranchId: 'shop2',
+    fromBranchName: 'Branch 2 (Gachibowli)',
+    toBranchId: 'shop1',
+    toBranchName: 'Branch 1 (Madhapur)',
+    itemName: 'Special Chicken Curry & Gravy (Surplus Pot)',
+    qty: 15,
+    unit: 'kg',
+    reason: 'Food finished in Branch 1 during customer rush • Surplus available in Branch 2',
+    driver: 'Suresh V. (Bike #03)',
+    eta: '15 mins (Urgent)',
+    createdAt: '12:40 PM',
+    status: 'In Transit'
+  }
+];
+
 const BATCH_STATUSES = ['Planned', 'Cooking', 'Quality Checked', 'Ready for Allocation', 'Dispatched'];
 
 export const CentralKitchen = ({ shopsList = [], showToast }) => {
@@ -172,13 +190,34 @@ export const CentralKitchen = ({ shopsList = [], showToast }) => {
     }
   });
 
-  const [activeSubTab, setActiveSubTab] = useState('preparation'); // 'preparation' | 'allocation' | 'indents' | 'branches'
+  const [transfers, setTransfers] = useState(() => {
+    try {
+      const saved = localStorage.getItem('sumadhura_ck_transfers');
+      return saved ? JSON.parse(saved) : DEFAULT_TRANSFERS;
+    } catch {
+      return DEFAULT_TRANSFERS;
+    }
+  });
+
+  const [activeSubTab, setActiveSubTab] = useState('preparation'); // 'preparation' | 'allocation' | 'transfers' | 'branches' | 'indents'
   const [selectedBranchId, setSelectedBranchId] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
 
   // Modals
   const [isNewBatchOpen, setIsNewBatchOpen] = useState(false);
   const [allocateBatch, setAllocateBatch] = useState(null);
+  const [isTransferModalOpen, setIsTransferModalOpen] = useState(false);
+
+  const [transferForm, setTransferForm] = useState({
+    fromBranchId: shopsList[1]?.id || 'shop2',
+    toBranchId: shopsList[0]?.id || 'shop1',
+    itemName: '',
+    qty: '10',
+    unit: 'kg',
+    reason: 'Branch stockout during customer rush — transferring surplus curry/food',
+    driver: 'Suresh V. (Bike #03)',
+    eta: '20 mins (Urgent)'
+  });
 
   const [newBatchForm, setNewBatchForm] = useState({
     itemName: '',
@@ -216,6 +255,12 @@ export const CentralKitchen = ({ shopsList = [], showToast }) => {
       localStorage.setItem('sumadhura_ck_indents', JSON.stringify(indents));
     } catch {}
   }, [indents]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('sumadhura_ck_transfers', JSON.stringify(transfers));
+    } catch {}
+  }, [transfers]);
 
   // Metrics
   const stats = useMemo(() => {
@@ -368,6 +413,59 @@ export const CentralKitchen = ({ shopsList = [], showToast }) => {
     (ind) => selectedBranchId === 'all' || ind.branchId === selectedBranchId
   );
 
+  const filteredTransfers = transfers.filter(
+    (t) =>
+      selectedBranchId === 'all' ||
+      t.fromBranchId === selectedBranchId ||
+      t.toBranchId === selectedBranchId
+  );
+
+  const handleCreateTransfer = (e) => {
+    e.preventDefault();
+    if (!transferForm.itemName.trim()) {
+      showToast?.('Please enter food/curry item to transfer.', 'error');
+      return;
+    }
+    if (transferForm.fromBranchId === transferForm.toBranchId) {
+      showToast?.('From Branch and To Branch must be different.', 'error');
+      return;
+    }
+
+    const fromShop = shopsList.find((s) => s.id === transferForm.fromBranchId);
+    const toShop = shopsList.find((s) => s.id === transferForm.toBranchId);
+
+    const created = {
+      id: `TRF-${Date.now().toString().slice(-4)}`,
+      fromBranchId: transferForm.fromBranchId,
+      fromBranchName: fromShop?.shortName || fromShop?.name || transferForm.fromBranchId,
+      toBranchId: transferForm.toBranchId,
+      toBranchName: toShop?.shortName || toShop?.name || transferForm.toBranchId,
+      itemName: transferForm.itemName.trim(),
+      qty: Number(transferForm.qty) || 5,
+      unit: transferForm.unit,
+      reason: transferForm.reason,
+      driver: transferForm.driver,
+      eta: transferForm.eta || '20 mins',
+      createdAt: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }),
+      status: 'In Transit'
+    };
+
+    setTransfers([created, ...transfers]);
+    setIsTransferModalOpen(false);
+    setActiveSubTab('transfers');
+    setTransferForm({
+      ...transferForm,
+      itemName: '',
+      qty: '10'
+    });
+    showToast?.(`⇄ Dispatched ${created.qty} ${created.unit} from ${created.fromBranchName} ➔ ${created.toBranchName}!`);
+  };
+
+  const handleTransferStatus = (trfId, nextStatus) => {
+    setTransfers(transfers.map((t) => (t.id === trfId ? { ...t, status: nextStatus } : t)));
+    showToast?.(`Transfer ${trfId} marked as ${nextStatus}`);
+  };
+
   return (
     <div className="space-y-5 animate-in fade-in duration-200">
       {/* ============================================================= */}
@@ -393,14 +491,25 @@ export const CentralKitchen = ({ shopsList = [], showToast }) => {
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setIsNewBatchOpen(true)}
-          className="px-5 py-3 rounded-2xl bg-[#7D0A14] hover:bg-[#60060E] text-white text-xs sm:text-sm font-black shadow-lg shadow-red-950/20 flex items-center gap-2 cursor-pointer transition-all active:scale-95 shrink-0"
-        >
-          <Plus className="w-4 h-4 text-amber-300" />
-          <span>New Preparation Batch</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => setIsTransferModalOpen(true)}
+            className="px-4 py-3 rounded-2xl bg-amber-100 hover:bg-amber-200 border border-amber-300 text-[#3D040A] text-xs sm:text-sm font-black flex items-center gap-1.5 cursor-pointer transition-all active:scale-95"
+          >
+            <ArrowRight className="w-4 h-4 text-[#7D0A14]" />
+            <span>Branch-to-Branch Transfer</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setIsNewBatchOpen(true)}
+            className="px-5 py-3 rounded-2xl bg-[#7D0A14] hover:bg-[#60060E] text-white text-xs sm:text-sm font-black shadow-lg shadow-red-950/20 flex items-center gap-2 cursor-pointer transition-all active:scale-95"
+          >
+            <Plus className="w-4 h-4 text-amber-300" />
+            <span>New Preparation Batch</span>
+          </button>
+        </div>
       </div>
 
       {/* ============================================================= */}
@@ -503,6 +612,7 @@ export const CentralKitchen = ({ shopsList = [], showToast }) => {
         {[
           { id: 'preparation', label: 'Food Preparation Batches', count: batches.length, icon: Utensils },
           { id: 'allocation', label: 'Outlet Allocation & Dispatch', count: filteredAllocations.length, icon: Truck },
+          { id: 'transfers', label: 'Branch-to-Branch Transfer', count: filteredTransfers.length, icon: ArrowRight },
           { id: 'branches', label: 'Branches & Outlets', count: shopsList.length, icon: Store },
           { id: 'indents', label: 'Branch Kitchen Indents', count: filteredIndents.filter((i) => i.status === 'Pending').length, icon: ClipboardList }
         ].map((tab) => {
@@ -714,6 +824,78 @@ export const CentralKitchen = ({ shopsList = [], showToast }) => {
                 ))}
               </tbody>
             </table>
+          </div>
+        </div>
+      )}
+
+      {/* ============================================================= */}
+      {/* TAB 2.5: BRANCH-TO-BRANCH FOOD TRANSFERS (SURPLUS BALANCING) */}
+      {/* ============================================================= */}
+      {activeSubTab === 'transfers' && (
+        <div className="bg-white rounded-3xl border border-[#EDE1D1] p-5 shadow-xs space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h3 className="text-base font-black text-slate-900">
+                Inter-Branch Food Transfers (Surplus ➔ Shortage)
+              </h3>
+              <p className="text-xs text-slate-500">
+                When one branch runs out of food during customer rush, another branch with surplus curry/food sends it immediately
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setIsTransferModalOpen(true)}
+              className="px-4 py-2 rounded-xl bg-[#7D0A14] hover:bg-[#60060E] text-white text-xs font-black flex items-center gap-1.5 cursor-pointer shrink-0"
+            >
+              <Plus className="w-3.5 h-3.5 text-amber-300" />
+              <span>Send Food Between Branches</span>
+            </button>
+          </div>
+
+          <div className="space-y-3">
+            {filteredTransfers.map((trf) => (
+              <div
+                key={trf.id}
+                className="p-4 rounded-2xl border border-[#EDE1D1] bg-[#FAF5EC]/50 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+              >
+                <div className="space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-mono text-xs font-black text-[#7D0A14] bg-rose-50 px-2 py-0.5 rounded-md border border-rose-200">
+                      {trf.id}
+                    </span>
+                    <span className="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-[11px] font-black">
+                      {trf.fromBranchName} ➔ {trf.toBranchName}
+                    </span>
+                    <span className="text-[11px] font-bold text-slate-500">
+                      Sent at {trf.createdAt} • ETA: {trf.eta}
+                    </span>
+                  </div>
+
+                  <div className="text-sm font-black text-slate-900">
+                    {trf.itemName} — <span className="text-[#7D0A14]">{trf.qty} {trf.unit}</span>
+                  </div>
+                  <div className="text-xs text-slate-600">
+                    {trf.reason} • Rider: <strong>{trf.driver}</strong>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  <select
+                    value={trf.status}
+                    onChange={(e) => handleTransferStatus(trf.id, e.target.value)}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-black border cursor-pointer ${
+                      trf.status === 'Received at Branch'
+                        ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                        : 'bg-amber-50 text-amber-800 border-amber-200'
+                    }`}
+                  >
+                    <option>Requested</option>
+                    <option>In Transit</option>
+                    <option>Received at Branch</option>
+                  </select>
+                </div>
+              </div>
+            ))}
           </div>
         </div>
       )}
@@ -1080,6 +1262,147 @@ export const CentralKitchen = ({ shopsList = [], showToast }) => {
               >
                 <Truck className="w-4 h-4 text-amber-300" />
                 <span>Confirm &amp; Dispatch to Outlet</span>
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ============================================================= */}
+      {/* MODAL: BRANCH-TO-BRANCH FOOD TRANSFER                         */}
+      {/* ============================================================= */}
+      {isTransferModalOpen && (
+        <div
+          className="fixed inset-0 z-[110] bg-black/70 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setIsTransferModalOpen(false)}
+        >
+          <div
+            className="bg-white rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-2xl border border-slate-200"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div>
+                <h3 className="text-base font-black text-slate-900">
+                  Branch-to-Branch Food Transfer
+                </h3>
+                <p className="text-[11px] text-slate-500">
+                  Send surplus curry/food from a low-crowd branch to a high-demand branch
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsTransferModalOpen(false)}
+                className="w-7 h-7 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleCreateTransfer} className="space-y-3 text-xs">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">From Branch (Surplus) *</label>
+                  <select
+                    value={transferForm.fromBranchId}
+                    onChange={(e) => setTransferForm({ ...transferForm, fromBranchId: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 font-bold bg-[#FAF5EC]"
+                  >
+                    {shopsList.map((shop) => (
+                      <option key={shop.id} value={shop.id}>
+                        {shop.shortName || shop.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">To Branch (Needs Food) *</label>
+                  <select
+                    value={transferForm.toBranchId}
+                    onChange={(e) => setTransferForm({ ...transferForm, toBranchId: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 font-bold bg-[#FAF5EC]"
+                  >
+                    {shopsList.map((shop) => (
+                      <option key={shop.id} value={shop.id}>
+                        {shop.shortName || shop.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Food / Curry Item *</label>
+                <input
+                  type="text"
+                  required
+                  value={transferForm.itemName}
+                  onChange={(e) => setTransferForm({ ...transferForm, itemName: e.target.value })}
+                  placeholder="e.g. Chicken Curry Pot, Hyderabadi Biryani, Dal Tadka"
+                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 font-semibold bg-[#FAF5EC]"
+                />
+              </div>
+
+              <div className="grid grid-cols-3 gap-3">
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Quantity *</label>
+                  <input
+                    type="number"
+                    min="1"
+                    required
+                    value={transferForm.qty}
+                    onChange={(e) => setTransferForm({ ...transferForm, qty: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 font-black text-[#7D0A14] bg-[#FAF5EC]"
+                  />
+                </div>
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Unit</label>
+                  <select
+                    value={transferForm.unit}
+                    onChange={(e) => setTransferForm({ ...transferForm, unit: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 font-semibold bg-[#FAF5EC]"
+                  >
+                    <option value="kg">kg</option>
+                    <option value="Litres">Litres</option>
+                    <option value="Trays">Trays</option>
+                    <option value="Pots">Pots</option>
+                    <option value="Boxes">Boxes</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Urgent ETA</label>
+                  <input
+                    type="text"
+                    value={transferForm.eta}
+                    onChange={(e) => setTransferForm({ ...transferForm, eta: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 font-semibold bg-[#FAF5EC]"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Rider &amp; Reason</label>
+                <input
+                  type="text"
+                  value={transferForm.driver}
+                  onChange={(e) => setTransferForm({ ...transferForm, driver: e.target.value })}
+                  placeholder="Rider name / vehicle"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 font-semibold bg-[#FAF5EC] mb-2"
+                />
+                <input
+                  type="text"
+                  value={transferForm.reason}
+                  onChange={(e) => setTransferForm({ ...transferForm, reason: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 font-medium bg-[#FAF5EC]"
+                />
+              </div>
+
+              <button
+                type="submit"
+                className="w-full py-3 rounded-xl bg-[#7D0A14] hover:bg-[#60060E] text-white font-black cursor-pointer flex items-center justify-center gap-2"
+              >
+                <ArrowRight className="w-4 h-4 text-amber-300" />
+                <span>Send Food to Branch Now</span>
               </button>
             </form>
           </div>
