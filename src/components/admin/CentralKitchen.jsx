@@ -165,37 +165,37 @@ const BATCH_STATUSES = ['Planned', 'Cooking', 'Quality Checked', 'Ready for Allo
 export const CentralKitchen = ({ shopsList = [], showToast }) => {
   const [batches, setBatches] = useState(() => {
     try {
-      const saved = localStorage.getItem('sumadhura_ck_batches');
-      return saved ? JSON.parse(saved) : DEFAULT_BATCHES;
+      const saved = localStorage.getItem('sumadhura_ck_batches_manual');
+      return saved ? JSON.parse(saved) : [];
     } catch {
-      return DEFAULT_BATCHES;
+      return [];
     }
   });
 
   const [allocations, setAllocations] = useState(() => {
     try {
-      const saved = localStorage.getItem('sumadhura_ck_allocations');
-      return saved ? JSON.parse(saved) : DEFAULT_ALLOCATIONS;
+      const saved = localStorage.getItem('sumadhura_ck_allocations_manual');
+      return saved ? JSON.parse(saved) : [];
     } catch {
-      return DEFAULT_ALLOCATIONS;
+      return [];
     }
   });
 
   const [indents, setIndents] = useState(() => {
     try {
-      const saved = localStorage.getItem('sumadhura_ck_indents');
-      return saved ? JSON.parse(saved) : DEFAULT_INDENTS;
+      const saved = localStorage.getItem('sumadhura_ck_indents_manual');
+      return saved ? JSON.parse(saved) : [];
     } catch {
-      return DEFAULT_INDENTS;
+      return [];
     }
   });
 
   const [transfers, setTransfers] = useState(() => {
     try {
-      const saved = localStorage.getItem('sumadhura_ck_transfers');
-      return saved ? JSON.parse(saved) : DEFAULT_TRANSFERS;
+      const saved = localStorage.getItem('sumadhura_ck_transfers_manual');
+      return saved ? JSON.parse(saved) : [];
     } catch {
-      return DEFAULT_TRANSFERS;
+      return [];
     }
   });
 
@@ -207,58 +207,68 @@ export const CentralKitchen = ({ shopsList = [], showToast }) => {
   const [isNewBatchOpen, setIsNewBatchOpen] = useState(false);
   const [allocateBatch, setAllocateBatch] = useState(null);
   const [isTransferModalOpen, setIsTransferModalOpen] = useState(false);
+  const [isNewIndentOpen, setIsNewIndentOpen] = useState(false);
 
   const [transferForm, setTransferForm] = useState({
     fromBranchId: shopsList[1]?.id || 'shop2',
     toBranchId: shopsList[0]?.id || 'shop1',
     itemName: '',
-    qty: '10',
+    qty: '',
     unit: 'kg',
-    reason: 'Branch stockout during customer rush — transferring surplus curry/food',
-    driver: 'Suresh V. (Bike #03)',
-    eta: '20 mins (Urgent)'
+    reason: '',
+    driver: '',
+    eta: ''
   });
 
   const [newBatchForm, setNewBatchForm] = useState({
     itemName: '',
     category: 'Main Course',
     shift: 'Morning (5:00 AM)',
-    preparedQty: '25',
+    preparedQty: '',
     unit: 'kg',
-    chef: 'Master Chef Ismail',
-    tempCheck: '70°C Hot-Hold OK',
+    chef: '',
+    tempCheck: '',
     status: 'Cooking'
   });
 
   const [allocForm, setAllocForm] = useState({
     branchId: shopsList[0]?.id || 'shop1',
-    qty: '10',
-    driver: 'Ramesh K. (Van #02)',
-    expectedArrival: 'Within 30 mins'
+    qty: '',
+    driver: '',
+    expectedArrival: ''
+  });
+
+  const [newIndentForm, setNewIndentForm] = useState({
+    branchId: shopsList[0]?.id || 'shop1',
+    itemName: '',
+    qty: '',
+    unit: 'kg',
+    neededBy: '',
+    priority: 'Normal'
   });
 
   // Persist to localStorage
   useEffect(() => {
     try {
-      localStorage.setItem('sumadhura_ck_batches', JSON.stringify(batches));
+      localStorage.setItem('sumadhura_ck_batches_manual', JSON.stringify(batches));
     } catch {}
   }, [batches]);
 
   useEffect(() => {
     try {
-      localStorage.setItem('sumadhura_ck_allocations', JSON.stringify(allocations));
+      localStorage.setItem('sumadhura_ck_allocations_manual', JSON.stringify(allocations));
     } catch {}
   }, [allocations]);
 
   useEffect(() => {
     try {
-      localStorage.setItem('sumadhura_ck_indents', JSON.stringify(indents));
+      localStorage.setItem('sumadhura_ck_indents_manual', JSON.stringify(indents));
     } catch {}
   }, [indents]);
 
   useEffect(() => {
     try {
-      localStorage.setItem('sumadhura_ck_transfers', JSON.stringify(transfers));
+      localStorage.setItem('sumadhura_ck_transfers_manual', JSON.stringify(transfers));
     } catch {}
   }, [transfers]);
 
@@ -419,6 +429,37 @@ export const CentralKitchen = ({ shopsList = [], showToast }) => {
       t.fromBranchId === selectedBranchId ||
       t.toBranchId === selectedBranchId
   );
+
+  const handleCreateIndent = (e) => {
+    e.preventDefault();
+    if (!newIndentForm.itemName.trim() || !newIndentForm.qty) {
+      showToast?.('Please enter item name and quantity.', 'error');
+      return;
+    }
+    const targetShop = shopsList.find((s) => s.id === newIndentForm.branchId);
+    const created = {
+      id: `IND-${Date.now().toString().slice(-4)}`,
+      branchId: newIndentForm.branchId,
+      branchName: targetShop?.shortName || targetShop?.name || newIndentForm.branchId,
+      itemName: newIndentForm.itemName.trim(),
+      qty: Number(newIndentForm.qty),
+      unit: newIndentForm.unit,
+      neededBy: newIndentForm.neededBy || 'Today',
+      priority: newIndentForm.priority,
+      status: 'Pending'
+    };
+    setIndents([created, ...indents]);
+    setIsNewIndentOpen(false);
+    setNewIndentForm({
+      branchId: shopsList[0]?.id || 'shop1',
+      itemName: '',
+      qty: '',
+      unit: 'kg',
+      neededBy: '',
+      priority: 'Normal'
+    });
+    showToast?.(`✅ Added Branch Indent ${created.id}`);
+  };
 
   const handleCreateTransfer = (e) => {
     e.preventDefault();
@@ -660,7 +701,13 @@ export const CentralKitchen = ({ shopsList = [], showToast }) => {
           </div>
 
           <div className="space-y-3">
-            {filteredBatches.map((batch) => {
+            {filteredBatches.length === 0 ? (
+              <div className="py-12 text-center border-2 border-dashed border-slate-200 rounded-2xl bg-[#FAF5EC]/40 space-y-2">
+                <ChefHat className="w-9 h-9 text-slate-300 mx-auto" />
+                <div className="text-sm font-black text-slate-700">No Preparation Batches Logged Yet</div>
+                <p className="text-xs text-slate-500">Click <strong>+ New Preparation Batch</strong> to manually log a cooking batch.</p>
+              </div>
+            ) : filteredBatches.map((batch) => {
               const remaining = Math.max(0, Number(batch.preparedQty) - Number(batch.allocatedQty || 0));
               const pct = Math.min(100, Math.round(((batch.allocatedQty || 0) / batch.preparedQty) * 100));
 
@@ -896,7 +943,8 @@ export const CentralKitchen = ({ shopsList = [], showToast }) => {
                 </div>
               </div>
             ))}
-          </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -1008,13 +1056,30 @@ export const CentralKitchen = ({ shopsList = [], showToast }) => {
       {/* ============================================================= */}
       {activeSubTab === 'indents' && (
         <div className="bg-white rounded-3xl border border-[#EDE1D1] p-5 shadow-xs space-y-4">
-          <div>
-            <h3 className="text-base font-black text-slate-900">Incoming Branch Kitchen Indents</h3>
-            <p className="text-xs text-slate-500">Approve store requests to immediately queue a Central Kitchen preparation batch</p>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h3 className="text-base font-black text-slate-900">Incoming Branch Kitchen Indents</h3>
+              <p className="text-xs text-slate-500">Manually log store requests or approve them to queue a Central Kitchen batch</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setIsNewIndentOpen(true)}
+              className="px-4 py-2 rounded-xl bg-[#7D0A14] hover:bg-[#60060E] text-white text-xs font-black flex items-center gap-1.5 cursor-pointer shrink-0"
+            >
+              <Plus className="w-3.5 h-3.5 text-amber-300" />
+              <span>Log Branch Indent</span>
+            </button>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {filteredIndents.map((ind) => (
+          {filteredIndents.length === 0 ? (
+            <div className="py-12 text-center border-2 border-dashed border-slate-200 rounded-2xl bg-[#FAF5EC]/40 space-y-2">
+              <Store className="w-9 h-9 text-slate-300 mx-auto" />
+              <div className="text-sm font-black text-slate-700">No Branch Indents Logged</div>
+              <p className="text-xs text-slate-500">Click <strong>+ Log Branch Indent</strong> to manually enter a branch food request.</p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {filteredIndents.map((ind) => (
               <div key={ind.id} className="p-4 rounded-2xl border border-[#EDE1D1] bg-[#FAF5EC]/50 flex flex-col justify-between gap-3">
                 <div className="space-y-1">
                   <div className="flex items-center justify-between">
@@ -1045,7 +1110,8 @@ export const CentralKitchen = ({ shopsList = [], showToast }) => {
                 </div>
               </div>
             ))}
-          </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -1403,6 +1469,120 @@ export const CentralKitchen = ({ shopsList = [], showToast }) => {
               >
                 <ArrowRight className="w-4 h-4 text-amber-300" />
                 <span>Send Food to Branch Now</span>
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+      {/* ============================================================= */}
+      {/* MODAL: LOG BRANCH INDENT (MANUAL ENTRY)                       */}
+      {/* ============================================================= */}
+      {isNewIndentOpen && (
+        <div
+          className="fixed inset-0 z-[110] bg-black/70 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setIsNewIndentOpen(false)}
+        >
+          <div
+            className="bg-white rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl border border-slate-200"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <h3 className="text-base font-black text-slate-900">Log Branch Kitchen Indent</h3>
+              <button
+                type="button"
+                onClick={() => setIsNewIndentOpen(false)}
+                className="w-7 h-7 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleCreateIndent} className="space-y-3 text-xs">
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Requesting Branch *</label>
+                <select
+                  value={newIndentForm.branchId}
+                  onChange={(e) => setNewIndentForm({ ...newIndentForm, branchId: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 font-bold bg-[#FAF5EC]"
+                >
+                  {shopsList.map((shop) => (
+                    <option key={shop.id} value={shop.id}>
+                      {shop.shortName || shop.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Food / Item Needed *</label>
+                <input
+                  type="text"
+                  required
+                  value={newIndentForm.itemName}
+                  onChange={(e) => setNewIndentForm({ ...newIndentForm, itemName: e.target.value })}
+                  placeholder="e.g. Chicken Curry / Paneer Masala"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 font-semibold bg-[#FAF5EC]"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Quantity *</label>
+                  <input
+                    type="number"
+                    min="1"
+                    required
+                    value={newIndentForm.qty}
+                    onChange={(e) => setNewIndentForm({ ...newIndentForm, qty: e.target.value })}
+                    placeholder="e.g. 20"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 font-black bg-[#FAF5EC]"
+                  />
+                </div>
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Unit</label>
+                  <select
+                    value={newIndentForm.unit}
+                    onChange={(e) => setNewIndentForm({ ...newIndentForm, unit: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 font-semibold bg-[#FAF5EC]"
+                  >
+                    <option value="kg">kg</option>
+                    <option value="grams">grams</option>
+                    <option value="Litres">Litres</option>
+                    <option value="Trays">Trays</option>
+                    <option value="Boxes">Boxes</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Needed By</label>
+                  <input
+                    type="text"
+                    value={newIndentForm.neededBy}
+                    onChange={(e) => setNewIndentForm({ ...newIndentForm, neededBy: e.target.value })}
+                    placeholder="e.g. Today 12:00 PM"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 font-semibold bg-[#FAF5EC]"
+                  />
+                </div>
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Priority</label>
+                  <select
+                    value={newIndentForm.priority}
+                    onChange={(e) => setNewIndentForm({ ...newIndentForm, priority: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 font-semibold bg-[#FAF5EC]"
+                  >
+                    <option value="Normal">Normal</option>
+                    <option value="Urgent">Urgent</option>
+                  </select>
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                className="w-full py-3 rounded-xl bg-[#7D0A14] hover:bg-[#60060E] text-white font-black cursor-pointer"
+              >
+                Save Branch Indent
               </button>
             </form>
           </div>
