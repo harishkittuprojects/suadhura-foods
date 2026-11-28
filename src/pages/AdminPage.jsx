@@ -86,6 +86,7 @@ import { EmployeeManager } from '../components/admin/EmployeeManager';
 import { FinanceAccounts } from '../components/admin/FinanceAccounts';
 import { PosBillingTerminal } from '../components/admin/PosBillingTerminal';
 import { BarcodeManagement } from '../components/admin/BarcodeManagement';
+import { CateringManagement } from '../components/admin/CateringManagement';
 
 export const DEFAULT_SHOPS = [
   {
@@ -256,6 +257,9 @@ export const AdminPage = () => {
       }
       if (p.includes('barcode') || h.includes('barcode')) {
         return 'barcodes';
+      }
+      if (p.includes('catering-leads') || h.includes('catering-leads')) {
+        return 'catering-leads';
       }
       if (p.includes('/erp') || h.includes('erp')) {
         return 'erp-suite';
@@ -2193,6 +2197,13 @@ export const AdminPage = () => {
       label: 'Orders',
       icon: ShoppingCart,
       badge: orders.length,
+      customBadge: null
+    },
+    {
+      id: 'catering-leads',
+      label: 'Catering Management',
+      icon: ClipboardList,
+      badge: 'Banquets',
       customBadge: null
     },
     {
@@ -7119,6 +7130,16 @@ export const AdminPage = () => {
               setOrders={setOrders}
               showToast={showToast}
               user={user}
+            />
+          )}
+
+          {/* ========================================================= */}
+          {/* CATERING MANAGEMENT & BANQUET LEADS                       */}
+          {/* ========================================================= */}
+          {activeTab === 'catering-leads' && (
+            <CateringManagement
+              currentShop={currentShop}
+              showToast={showToast}
             />
           )}
 
