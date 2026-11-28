@@ -8610,14 +8610,30 @@ export const AdminPage = () => {
                   )}
                 </div>
                 <div>
-                  <label className="font-bold text-slate-700 block mb-1">Initial Stock</label>
+                  <label className="font-bold text-slate-700 block mb-1">Initial Stock (Kgs / Grams / Units)</label>
                   <input
                     type="text"
                     value={newProductForm.stock}
                     onChange={(e) => setNewProductForm({ ...newProductForm, stock: e.target.value })}
                     className="w-full px-3.5 py-2 rounded-xl border border-slate-200 font-semibold"
-                    placeholder="e.g. 100 Litres"
+                    placeholder="e.g. 50 kg / 500 g"
                   />
+                  <div className="flex flex-wrap gap-1 pt-1.5">
+                    {['500 g', '1 kg', '5 kg', '10 kg', '25 kg', '50 kg'].map((stk) => (
+                      <button
+                        key={stk}
+                        type="button"
+                        onClick={() => setNewProductForm({ ...newProductForm, stock: stk })}
+                        className={`px-2 py-0.5 rounded-md text-[10px] font-bold border cursor-pointer transition-colors ${
+                          newProductForm.stock === stk
+                            ? 'bg-[#7D0A14] text-white border-[#7D0A14]'
+                            : 'bg-[#FAF5EC] text-slate-700 border-[#EDE1D1] hover:bg-amber-50'
+                        }`}
+                      >
+                        {stk}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </div>
 
@@ -8629,19 +8645,35 @@ export const AdminPage = () => {
                     value={newProductForm.retailPrice}
                     onChange={(e) => setNewProductForm({ ...newProductForm, retailPrice: e.target.value })}
                     className="w-full px-3.5 py-2 rounded-xl border border-slate-200 font-semibold text-blue-700"
-                    placeholder="64"
+                    placeholder="240"
                     required
                   />
                 </div>
                 <div>
-                  <label className="font-bold text-slate-700 block mb-1">Retail Unit</label>
+                  <label className="font-bold text-slate-700 block mb-1">Retail Unit (Kgs / Grams)</label>
                   <input
                     type="text"
                     value={newProductForm.retailUnit}
                     onChange={(e) => setNewProductForm({ ...newProductForm, retailUnit: e.target.value })}
                     className="w-full px-3.5 py-2 rounded-xl border border-slate-200 font-semibold"
-                    placeholder="Per Litre"
+                    placeholder="e.g. 500g / 1 kg"
                   />
+                  <div className="flex flex-wrap gap-1 pt-1.5">
+                    {['250g', '500g', '1 kg', '2 kg', '5 kg', 'Per pack'].map((u) => (
+                      <button
+                        key={u}
+                        type="button"
+                        onClick={() => setNewProductForm({ ...newProductForm, retailUnit: u })}
+                        className={`px-2 py-0.5 rounded-md text-[10px] font-bold border cursor-pointer transition-colors ${
+                          newProductForm.retailUnit === u
+                            ? 'bg-[#7D0A14] text-white border-[#7D0A14]'
+                            : 'bg-[#FAF5EC] text-slate-700 border-[#EDE1D1] hover:bg-amber-50'
+                        }`}
+                      >
+                        {u}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </div>
 
@@ -8653,18 +8685,34 @@ export const AdminPage = () => {
                     value={newProductForm.wholesalePrice}
                     onChange={(e) => setNewProductForm({ ...newProductForm, wholesalePrice: e.target.value })}
                     className="w-full px-3.5 py-2 rounded-xl border border-slate-200 font-semibold text-[#7D0A14]"
-                    placeholder="e.g. 45"
+                    placeholder="e.g. 190"
                   />
                 </div>
                 <div>
-                  <label className="font-bold text-slate-700 block mb-1">Available Quantity</label>
+                  <label className="font-bold text-slate-700 block mb-1">Available Quantity (Kgs / Grams)</label>
                   <input
                     type="text"
                     value={newProductForm.moq}
                     onChange={(e) => setNewProductForm({ ...newProductForm, moq: e.target.value })}
                     className="w-full px-3.5 py-2 rounded-xl border border-slate-200 font-semibold"
-                    placeholder="e.g. 50 units / 100 kg"
+                    placeholder="e.g. 500g - 25 kg"
                   />
+                  <div className="flex flex-wrap gap-1 pt-1.5">
+                    {['250g', '500g', '1 kg', '5 kg', '10 kg', '25 kg'].map((q) => (
+                      <button
+                        key={q}
+                        type="button"
+                        onClick={() => setNewProductForm({ ...newProductForm, moq: q })}
+                        className={`px-2 py-0.5 rounded-md text-[10px] font-bold border cursor-pointer transition-colors ${
+                          newProductForm.moq === q
+                            ? 'bg-[#7D0A14] text-white border-[#7D0A14]'
+                            : 'bg-[#FAF5EC] text-slate-700 border-[#EDE1D1] hover:bg-amber-50'
+                        }`}
+                      >
+                        {q}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </div>
 
