@@ -106,11 +106,14 @@ export const ShopProvider = ({ children }) => {
 
   const allProducts = React.useMemo(() => {
     const map = new Map();
-    rawCatalogProducts.forEach((p, idx) => {
-      map.set(p.id, normalizeProduct(p, idx));
-    });
+    // Place newly added / custom products first so they appear immediately on the storefront
     customProducts.forEach((p, idx) => {
       map.set(p.id, normalizeProduct(p, idx));
+    });
+    rawCatalogProducts.forEach((p, idx) => {
+      if (!map.has(p.id)) {
+        map.set(p.id, normalizeProduct(p, idx));
+      }
     });
     return Array.from(map.values());
   }, [customProducts]);

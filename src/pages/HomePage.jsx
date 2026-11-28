@@ -411,20 +411,21 @@ export const HomePage = () => {
   });
 
   // Category-specific product shelves for Home Page
-  const dairyProducts = channelProducts.filter((p) => p.category === 'Dairy Products' && !p.name.toLowerCase().includes('egg') && !p.name.toLowerCase().includes('bread')).slice(0, 6);
-  const vegetableProducts = channelProducts.filter((p) => p.aisles?.includes('fresh-veg')).slice(0, 6);
-  const groceryProducts = channelProducts.filter((p) => p.aisles?.includes('rice-atta-dals')).slice(0, 6);
+  const dairyProducts = channelProducts.filter((p) => (p.category === 'Dairy Products' || p.category === 'Dairy') && !p.name.toLowerCase().includes('egg') && !p.name.toLowerCase().includes('bread')).slice(0, 6);
+  const vegetableProducts = channelProducts.filter((p) => p.aisles?.includes('fresh-veg') || p.category === 'Vegetables' || p.category === 'Fresh Vegetables').slice(0, 6);
+  const groceryProducts = channelProducts.filter((p) => p.aisles?.includes('rice-atta-dals') || p.category === 'Groceries' || p.category === 'Daily Groceries' || p.category === 'Staples').slice(0, 6);
 
-  // Popular products (first 6)
-  const popularProducts = channelProducts.filter((p) => p.tags.includes('popular')).slice(0, 6);
+  // Popular products (first 6 - includes newly added custom products)
+  const popularProducts = channelProducts.filter((p) => p.tags?.includes('popular') || p.badge === 'Fresh Arrival').slice(0, 6);
 
   // Best seller products filtered by tab
   const bestSellers = channelProducts
-    .filter((p) => p.tags.includes('bestseller'))
+    .filter((p) => p.tags?.includes('bestseller') || p.badge === 'Fresh Arrival')
     .filter((p) => {
       if (activeBestSellerTab === 'All') return true;
-      if (activeBestSellerTab === 'Vegetables') return p.aisles?.includes('fresh-veg');
-      if (activeBestSellerTab === 'Fresh Fruits') return p.aisles?.includes('fresh-fruits') || p.category === 'Fresh Fruits';
+      if (activeBestSellerTab === 'Vegetables') return p.aisles?.includes('fresh-veg') || p.category === 'Vegetables' || p.category === 'Fresh Vegetables';
+      if (activeBestSellerTab === 'Fresh Fruits') return p.aisles?.includes('fresh-fruits') || p.category === 'Fresh Fruits' || p.category === 'Fruits';
+      if (activeBestSellerTab === 'Dairy Products') return p.category === 'Dairy Products' || p.category === 'Dairy';
       return p.category === activeBestSellerTab;
     });
 
