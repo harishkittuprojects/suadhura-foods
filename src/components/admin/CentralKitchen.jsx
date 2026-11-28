@@ -166,7 +166,8 @@ export const CentralKitchen = ({ shopsList = [], showToast }) => {
     }
   });
 
-  const [activeSubTab, setActiveSubTab] = useState('preparation'); // 'preparation' | 'allocation' | 'indents'
+  const [activeSubTab, setActiveSubTab] = useState('preparation'); // 'preparation' | 'allocation' | 'indents' | 'branches'
+  const [selectedBranchId, setSelectedBranchId] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
 
   // Modals
@@ -350,6 +351,14 @@ export const CentralKitchen = ({ shopsList = [], showToast }) => {
     );
   });
 
+  const filteredAllocations = allocations.filter(
+    (a) => selectedBranchId === 'all' || a.branchId === selectedBranchId
+  );
+
+  const filteredIndents = indents.filter(
+    (ind) => selectedBranchId === 'all' || ind.branchId === selectedBranchId
+  );
+
   return (
     <div className="space-y-5 animate-in fade-in duration-200">
       {/* ============================================================= */}
@@ -429,13 +438,64 @@ export const CentralKitchen = ({ shopsList = [], showToast }) => {
       </div>
 
       {/* ============================================================= */}
+      {/* BRANCHES / OUTLETS SCOPE BAR                                  */}
+      {/* ============================================================= */}
+      <div className="bg-white rounded-2xl border border-[#EDE1D1] p-3.5 shadow-2xs flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2 text-xs font-black text-slate-700">
+          <Store className="w-4 h-4 text-[#7D0A14]" />
+          <span>Connected Branches ({shopsList.length}):</span>
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setSelectedBranchId('all')}
+            className={`px-3 py-1.5 rounded-xl text-xs font-black border cursor-pointer transition-all ${
+              selectedBranchId === 'all'
+                ? 'bg-[#7D0A14] text-white border-[#7D0A14] shadow-xs'
+                : 'bg-[#FAF5EC] text-slate-700 border-[#EDE1D1] hover:bg-amber-50'
+            }`}
+          >
+            All Branches ({shopsList.length})
+          </button>
+          {shopsList.map((shop) => {
+            const branchAllocated = allocations
+              .filter((a) => a.branchId === shop.id)
+              .reduce((sum, a) => sum + Number(a.qty || 0), 0);
+            const isSelected = selectedBranchId === shop.id;
+            return (
+              <button
+                key={shop.id}
+                type="button"
+                onClick={() => setSelectedBranchId(shop.id)}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold border cursor-pointer transition-all flex items-center gap-1.5 ${
+                  isSelected
+                    ? 'bg-[#7D0A14] text-white border-[#7D0A14] shadow-xs'
+                    : 'bg-white text-slate-700 border-slate-200 hover:bg-[#FAF5EC]'
+                }`}
+              >
+                <span>📍 {shop.shortName || shop.name}</span>
+                <span
+                  className={`px-1.5 py-0.5 rounded-md text-[10px] font-black ${
+                    isSelected ? 'bg-amber-400 text-[#3D040A]' : 'bg-slate-100 text-slate-700'
+                  }`}
+                >
+                  {branchAllocated} kg
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* ============================================================= */}
       {/* SUB-TABS                                                      */}
       {/* ============================================================= */}
       <div className="flex flex-wrap items-center gap-2">
         {[
           { id: 'preparation', label: 'Food Preparation Batches', count: batches.length, icon: Utensils },
-          { id: 'allocation', label: 'Outlet Allocation & Dispatch', count: allocations.length, icon: Truck },
-          { id: 'indents', label: 'Branch Kitchen Indents', count: stats.pendingIndents, icon: Store }
+          { id: 'allocation', label: 'Outlet Allocation & Dispatch', count: filteredAllocations.length, icon: Truck },
+          { id: 'branches', label: 'Branches & Outlets', count: shopsList.length, icon: Store },
+          { id: 'indents', label: 'Branch Kitchen Indents', count: filteredIndents.filter((i) => i.status === 'Pending').length, icon: ClipboardList }
         ].map((tab) => {
           const Icon = tab.icon;
           const isActive = activeSubTab === tab.id;
@@ -606,7 +666,7 @@ export const CentralKitchen = ({ shopsList = [], showToast }) => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {allocations.map((a) => (
+                {filteredAllocations.map((a) => (
                   <tr key={a.id} className="hover:bg-[#FAF5EC]/40">
                     <td className="py-3 px-3 font-mono font-black text-[#7D0A14]">{a.id}</td>
                     <td className="py-3 px-3 font-bold text-slate-900">
@@ -643,7 +703,110 @@ export const CentralKitchen = ({ shopsList = [], showToast }) => {
       )}
 
       {/* ============================================================= */}
-      {/* TAB 3: BRANCH KITCHEN INDENTS                                 */}
+      {/* TAB 3: BRANCHES & OUTLETS OVERVIEW                            */}
+      {/* ============================================================= */}
+      {activeSubTab === 'branches' && (
+        <div className="bg-white rounded-3xl border border-[#EDE1D1] p-5 shadow-xs space-y-4">
+          <div>
+            <h3 className="text-base font-black text-slate-900">Connected Branches &amp; Outlets</h3>
+            <p className="text-xs text-slate-500">
+              View live Central Kitchen allocation volume, pending indents, and dispatch directly to any branch
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {shopsList.map((shop) => {
+              const branchAllocs = allocations.filter((a) => a.branchId === shop.id);
+              const totalKg = branchAllocs.reduce((sum, a) => sum + Number(a.qty || 0), 0);
+              const branchPendingIndents = indents.filter(
+                (i) => i.branchId === shop.id && i.status === 'Pending'
+              ).length;
+
+              return (
+                <div
+                  key={shop.id}
+                  className="p-4 rounded-2xl border border-[#EDE1D1] bg-[#FAF5EC]/50 flex flex-col justify-between gap-3"
+                >
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-[10px] font-black px-2 py-0.5 rounded-md bg-white border border-slate-200 text-[#7D0A14]">
+                        {shop.branchCode || shop.id.toUpperCase()}
+                      </span>
+                      <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-black">
+                        ● Active Outlet
+                      </span>
+                    </div>
+
+                    <div>
+                      <h4 className="text-sm font-black text-slate-900">
+                        {shop.shortName || shop.name}
+                      </h4>
+                      <p className="text-[11px] text-slate-500 line-clamp-2 mt-0.5">
+                        {shop.address}
+                      </p>
+                    </div>
+
+                    <div className="text-[11px] text-slate-700 font-semibold space-y-0.5 pt-1">
+                      <div>👤 Manager: <strong>{shop.manager || 'Branch Lead'}</strong></div>
+                      <div>📞 {shop.phone}</div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2 pt-1">
+                      <div className="p-2 rounded-xl bg-white border border-slate-200 text-center">
+                        <div className="text-[10px] text-slate-500 font-bold">Allocated Today</div>
+                        <div className="text-sm font-black text-[#7D0A14]">{totalKg} kg</div>
+                      </div>
+                      <div className="p-2 rounded-xl bg-white border border-slate-200 text-center">
+                        <div className="text-[10px] text-slate-500 font-bold">Pending Indents</div>
+                        <div className="text-sm font-black text-blue-700">{branchPendingIndents}</div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-200">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedBranchId(shop.id);
+                        setActiveSubTab('allocation');
+                      }}
+                      className="py-2 px-2.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-800 text-[11px] font-bold cursor-pointer"
+                    >
+                      View Dispatches ({branchAllocs.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const readyBatch = batches.find(
+                          (b) => Number(b.preparedQty) - Number(b.allocatedQty || 0) > 0
+                        );
+                        if (!readyBatch) {
+                          showToast?.('All current batches are fully allocated. Create a new batch first.', 'info');
+                          setActiveSubTab('preparation');
+                          return;
+                        }
+                        const rem = Number(readyBatch.preparedQty) - Number(readyBatch.allocatedQty || 0);
+                        setAllocateBatch(readyBatch);
+                        setAllocForm({
+                          branchId: shop.id,
+                          qty: String(Math.min(15, rem)),
+                          driver: 'Ramesh K. (Van #02)'
+                        });
+                      }}
+                      className="py-2 px-2.5 rounded-xl bg-[#7D0A14] hover:bg-[#60060E] text-white text-[11px] font-black cursor-pointer"
+                    >
+                      + Allocate Food
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* ============================================================= */}
+      {/* TAB 4: BRANCH KITCHEN INDENTS                                 */}
       {/* ============================================================= */}
       {activeSubTab === 'indents' && (
         <div className="bg-white rounded-3xl border border-[#EDE1D1] p-5 shadow-xs space-y-4">
@@ -653,7 +816,7 @@ export const CentralKitchen = ({ shopsList = [], showToast }) => {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {indents.map((ind) => (
+            {filteredIndents.map((ind) => (
               <div key={ind.id} className="p-4 rounded-2xl border border-[#EDE1D1] bg-[#FAF5EC]/50 flex flex-col justify-between gap-3">
                 <div className="space-y-1">
                   <div className="flex items-center justify-between">
