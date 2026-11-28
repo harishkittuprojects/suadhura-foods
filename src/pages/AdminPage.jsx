@@ -1265,6 +1265,42 @@ export const AdminPage = () => {
     }
   });
 
+  // Keep Admin inventoryList in real-time sync with Online Checkout & POS Counter deductions
+  useEffect(() => {
+    const syncInventoryFromStorage = () => {
+      try {
+        const saved = localStorage.getItem('sumadhura_admin_inventory');
+        if (saved) {
+          setInventoryList(JSON.parse(saved));
+        }
+      } catch {}
+    };
+
+    const handleStorage = (e) => {
+      if (e.key === 'sumadhura_admin_inventory') syncInventoryFromStorage();
+    };
+    const handleCustom = () => syncInventoryFromStorage();
+
+    window.addEventListener('storage', handleStorage);
+    window.addEventListener('sumadhura_inventory_updated', handleCustom);
+
+    let bc;
+    try {
+      bc = new BroadcastChannel('sumadhura_store_sync');
+      bc.onmessage = (e) => {
+        if (e.data?.type === 'PRODUCTS_UPDATED') {
+          syncInventoryFromStorage();
+        }
+      };
+    } catch {}
+
+    return () => {
+      window.removeEventListener('storage', handleStorage);
+      window.removeEventListener('sumadhura_inventory_updated', handleCustom);
+      try { bc?.close(); } catch {}
+    };
+  }, []);
+
   // -------------------------------------------------------------------
   // EDITABLE ADMIN & STOREFRONT CONTENT (CMS)
   // -------------------------------------------------------------------

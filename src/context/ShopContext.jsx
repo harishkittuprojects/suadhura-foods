@@ -401,6 +401,50 @@ export const ShopProvider = ({ children }) => {
     }
   });
 
+  // Deduct ordered quantities from shared Admin Inventory (used by both Online Checkout & POS)
+  const deductInventoryForOrder = (orderItems) => {
+    if (!Array.isArray(orderItems) || orderItems.length === 0) return;
+    try {
+      const savedInv = localStorage.getItem('sumadhura_admin_inventory');
+      if (!savedInv) return;
+      const invList = JSON.parse(savedInv);
+      if (!Array.isArray(invList)) return;
+
+      let changed = false;
+      const updatedInv = invList.map((invItem) => {
+        const matched = orderItems.find(
+          (oi) =>
+            oi.id === invItem.id ||
+            (oi.name && invItem.name && oi.name.toLowerCase().trim() === invItem.name.toLowerCase().trim())
+        );
+        if (!matched) return invItem;
+
+        const qty = Number(matched.quantity || 1);
+        const currentStock = Number(invItem.stock ?? invItem.stockQuantity ?? 50);
+        const newStock = Math.max(0, currentStock - qty);
+        changed = true;
+        return {
+          ...invItem,
+          stock: newStock,
+          stockQuantity: newStock,
+          inStock: newStock > 0
+        };
+      });
+
+      if (changed) {
+        localStorage.setItem('sumadhura_admin_inventory', JSON.stringify(updatedInv));
+        window.dispatchEvent(new CustomEvent('sumadhura_inventory_updated', { detail: updatedInv }));
+        try {
+          const bc = new BroadcastChannel('sumadhura_store_sync');
+          bc.postMessage({ type: 'PRODUCTS_UPDATED' });
+          bc.close();
+        } catch {}
+      }
+    } catch (err) {
+      console.error('Failed to deduct inventory for online order:', err);
+    }
+  };
+
   const addOrder = (newOrder) => {
     setOrders((prev) => {
       const updated = [newOrder, ...prev.filter((o) => o.id !== newOrder.id)];
@@ -409,6 +453,7 @@ export const ShopProvider = ({ children }) => {
       } catch {}
       return updated;
     });
+    deductInventoryForOrder(newOrder.items || newOrder.itemsDetail || []);
     setActiveOrder(newOrder);
   };
 
