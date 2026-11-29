@@ -227,9 +227,11 @@ export const CentralKitchen = ({ shopsList = [], orders = [], inventoryList = []
     itemName: '',
     qty: '',
     unit: 'kg',
-    reason: 'Main Branch sending prepared food to remaining branch',
-    driver: '',
-    eta: ''
+    reason: 'Missing / finished item transfer between branches',
+    deliveryPartner: 'Rapido Parcel',
+    deliveryCost: '120',
+    driver: 'Rapido Rider',
+    eta: '20 mins (Urgent)'
   });
 
   const [newBatchForm, setNewBatchForm] = useState({
@@ -690,13 +692,41 @@ export const CentralKitchen = ({ shopsList = [], orders = [], inventoryList = []
       qty: Number(transferForm.qty) || 5,
       unit: transferForm.unit,
       reason: transferForm.reason,
-      driver: transferForm.driver,
+      deliveryPartner: transferForm.deliveryPartner || 'Rapido Parcel',
+      deliveryCost: Number(transferForm.deliveryCost) || 0,
+      driver: transferForm.driver || transferForm.deliveryPartner || 'Rapido Rider',
       eta: transferForm.eta || '20 mins',
       createdAt: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }),
       status: 'In Transit'
     };
 
     setTransfers([created, ...transfers]);
+
+    // Auto-log 3rd-party delivery charge (Rapido / Porter / Dunzo) into Purchase Management
+    if (created.deliveryPartner !== 'Sumadhura Own Vehicle' && created.deliveryCost > 0) {
+      try {
+        const existingPurchases = JSON.parse(localStorage.getItem('sumadhura_purchase_entries') || '[]');
+        const newPur = {
+          id: `PUR-LOG-${Date.now().toString().slice(-4)}`,
+          type: '3rd-Party Delivery',
+          itemName: `${created.deliveryPartner}: ${created.fromBranchName} ➔ ${created.toBranchName} (${created.itemName})`,
+          vendor: created.deliveryPartner,
+          qty: 1,
+          unit: 'Trip',
+          rate: created.deliveryCost,
+          total: created.deliveryCost,
+          branchName: created.toBranchName,
+          paymentStatus: 'Paid',
+          paymentMode: 'UPI / Cash',
+          date: new Date().toISOString().split('T')[0],
+          notes: `Auto-logged from Branch Transfer ${created.id}`
+        };
+        existingPurchases.unshift(newPur);
+        localStorage.setItem('sumadhura_purchase_entries', JSON.stringify(existingPurchases));
+        window.dispatchEvent(new CustomEvent('sumadhura_purchases_updated', { detail: newPur }));
+      } catch {}
+    }
+
     setIsTransferModalOpen(false);
     setActiveSubTab('transfers');
     setTransferForm({
@@ -704,7 +734,7 @@ export const CentralKitchen = ({ shopsList = [], orders = [], inventoryList = []
       itemName: '',
       qty: '10'
     });
-    showToast?.(`⇄ Dispatched ${created.qty} ${created.unit} from ${created.fromBranchName} ➔ ${created.toBranchName}!`);
+    showToast?.(`⇄ Dispatched via ${created.deliveryPartner} (${created.qty} ${created.unit}) & logged to Purchase Management!`);
   };
 
   const handleTransferStatus = (trfId, nextStatus) => {
@@ -1732,6 +1762,33 @@ export const CentralKitchen = ({ shopsList = [], orders = [], inventoryList = []
                     value={transferForm.eta}
                     onChange={(e) => setTransferForm({ ...transferForm, eta: e.target.value })}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 font-semibold bg-[#FAF5EC]"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Delivery Service (3rd Party / Own)</label>
+                  <select
+                    value={transferForm.deliveryPartner}
+                    onChange={(e) => setTransferForm({ ...transferForm, deliveryPartner: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 font-bold bg-[#FAF5EC]"
+                  >
+                    <option value="Rapido Parcel">🛵 Rapido Parcel</option>
+                    <option value="Porter">🚚 Porter Mini / Bike</option>
+                    <option value="Dunzo / Borzo">📦 Dunzo / Borzo</option>
+                    <option value="Sumadhura Own Vehicle">🚐 Sumadhura Own Vehicle</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Trip Cost (₹) → Purchase Log</label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={transferForm.deliveryCost}
+                    onChange={(e) => setTransferForm({ ...transferForm, deliveryCost: e.target.value })}
+                    placeholder="e.g. 120"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 font-black text-[#7D0A14] bg-[#FAF5EC]"
                   />
                 </div>
               </div>
