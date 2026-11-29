@@ -18,6 +18,29 @@ import {
   Zap
 } from 'lucide-react';
 
+const getDefaultFoodImage = (name = '', category = '') => {
+  const text = `${name} ${category}`.toLowerCase();
+  if (text.includes('biryani') || text.includes('pulao') || text.includes('rice')) {
+    return 'https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?auto=format&fit=crop&w=400&q=80';
+  }
+  if (text.includes('chicken') || text.includes('mutton') || text.includes('fish') || text.includes('meat')) {
+    return 'https://images.unsplash.com/photo-1603894584373-5ac82b2ae398?auto=format&fit=crop&w=400&q=80';
+  }
+  if (text.includes('idli') || text.includes('dosa') || text.includes('vada') || text.includes('tiffin') || text.includes('poori')) {
+    return 'https://images.unsplash.com/photo-1589301760014-d929f3979dbc?auto=format&fit=crop&w=400&q=80';
+  }
+  if (text.includes('sweet') || text.includes('jamun') || text.includes('laddu') || text.includes('halwa') || text.includes('dessert') || text.includes('pak')) {
+    return 'https://images.unsplash.com/photo-1601050690597-df0568f70950?auto=format&fit=crop&w=400&q=80';
+  }
+  if (text.includes('snack') || text.includes('samosa') || text.includes('chaat') || text.includes('chai') || text.includes('bajji')) {
+    return 'https://images.unsplash.com/photo-1601050690597-df0568f70950?auto=format&fit=crop&w=400&q=80';
+  }
+  if (text.includes('curry') || text.includes('paneer') || text.includes('dal') || text.includes('sambar') || text.includes('gravy')) {
+    return 'https://images.unsplash.com/photo-1546833999-b9f581a1996d?auto=format&fit=crop&w=400&q=80';
+  }
+  return 'https://images.unsplash.com/photo-1555244162-803834f70033?auto=format&fit=crop&w=400&q=80';
+};
+
 const DEFAULT_BATCHES = [
   {
     id: 'CK-B101',
@@ -225,7 +248,7 @@ export const CentralKitchen = ({ shopsList = [], orders = [], inventoryList = []
     unit: 'kg'
   });
 
-  const [activeSubTab, setActiveSubTab] = useState('preparation'); // 'preparation' | 'allocation' | 'transfers' | 'branches' | 'indents'
+  const [activeSubTab, setActiveSubTab] = useState('inventory'); // Neat & clean default: Food Inventory first
   const [selectedBranchId, setSelectedBranchId] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -330,6 +353,7 @@ export const CentralKitchen = ({ shopsList = [], orders = [], inventoryList = []
       category: newFoodItemForm.category,
       qty: qtyNum,
       unit: newFoodItemForm.unit,
+      image: getDefaultFoodImage(newFoodItemForm.name, newFoodItemForm.category),
       branchStocks,
       addedAt: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })
     };
@@ -1554,11 +1578,22 @@ export const CentralKitchen = ({ shopsList = [], orders = [], inventoryList = []
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {kitchenFoodInventory.map((item) => (
+                    {kitchenFoodInventory.map((item) => {
+                      const imgUrl = item.image || getDefaultFoodImage(item.name, item.category);
+                      return (
                       <tr key={item.id} className="hover:bg-[#FAF5EC]/40">
                         <td className="py-2.5 px-3 font-black text-slate-900">
-                          {item.name}
-                          <div className="text-[10px] text-slate-400 font-normal">Added at {item.addedAt}</div>
+                          <div className="flex items-center gap-2.5">
+                            <img
+                              src={imgUrl}
+                              alt={item.name}
+                              className="w-10 h-10 rounded-xl object-cover border border-[#EDE1D1] shrink-0 shadow-2xs"
+                            />
+                            <div>
+                              <div>{item.name}</div>
+                              <div className="text-[10px] text-slate-400 font-normal">Added at {item.addedAt}</div>
+                            </div>
+                          </div>
                         </td>
                         <td className="py-2.5 px-3">
                           <span className="px-2 py-0.5 rounded-md bg-amber-50 text-[#7D0A14] border border-amber-200 text-[10px] font-bold">
@@ -1618,7 +1653,8 @@ export const CentralKitchen = ({ shopsList = [], orders = [], inventoryList = []
                           </button>
                         </td>
                       </tr>
-                    ))}
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
@@ -1656,14 +1692,22 @@ export const CentralKitchen = ({ shopsList = [], orders = [], inventoryList = []
                     <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
                       {kitchenFoodInventory.map((item) => {
                         const branchAllocated = item.branchStocks?.[shop.id] ?? 0;
+                        const imgUrl = item.image || getDefaultFoodImage(item.name, item.category);
                         return (
                           <div
                             key={item.id}
-                            className="p-2.5 rounded-xl bg-[#FAF5EC]/60 border border-[#EDE1D1] flex items-center justify-between gap-2 text-xs"
+                            className="p-2.5 rounded-xl bg-[#FAF5EC]/60 border border-[#EDE1D1] flex items-center justify-between gap-2.5 text-xs"
                           >
-                            <div className="min-w-0">
-                              <div className="font-bold text-slate-900 truncate">{item.name}</div>
-                              <div className="text-[10px] text-slate-500">{item.category}</div>
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <img
+                                src={imgUrl}
+                                alt={item.name}
+                                className="w-9 h-9 rounded-lg object-cover border border-[#EDE1D1] shrink-0"
+                              />
+                              <div className="min-w-0">
+                                <div className="font-bold text-slate-900 truncate">{item.name}</div>
+                                <div className="text-[10px] text-slate-500">{item.category}</div>
+                              </div>
                             </div>
                             <div className="text-right shrink-0">
                               <div className="font-black text-[#7D0A14]">

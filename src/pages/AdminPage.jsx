@@ -3180,7 +3180,16 @@ export const AdminPage = () => {
                             <tbody className="divide-y divide-slate-100 font-medium">
                               {ckPreparedInventory.map((ckItem) => (
                                 <tr key={ckItem.id} className="hover:bg-[#FAF5EC]/40">
-                                  <td className="p-3 font-bold text-slate-900">{ckItem.name}</td>
+                                  <td className="p-3 font-bold text-slate-900">
+                                    <div className="flex items-center gap-2.5">
+                                      <img
+                                        src={ckItem.image || 'https://images.unsplash.com/photo-1555244162-803834f70033?auto=format&fit=crop&w=400&q=80'}
+                                        alt={ckItem.name}
+                                        className="w-9 h-9 rounded-lg object-cover border border-[#EDE1D1] shrink-0"
+                                      />
+                                      <span>{ckItem.name}</span>
+                                    </div>
+                                  </td>
                                   <td className="p-3">
                                     <span className="px-2 py-0.5 rounded-md bg-white text-[#7D0A14] border border-amber-200 text-[10px] font-bold">
                                       {ckItem.category}
@@ -3283,7 +3292,16 @@ export const AdminPage = () => {
                             <tbody className="divide-y divide-slate-100 font-medium">
                               {ckPreparedInventory.map((ckItem) => (
                                 <tr key={ckItem.id} className="hover:bg-[#FAF5EC]/40">
-                                  <td className="p-3 font-bold text-slate-900">{ckItem.name}</td>
+                                  <td className="p-3 font-bold text-slate-900">
+                                    <div className="flex items-center gap-2.5">
+                                      <img
+                                        src={ckItem.image || 'https://images.unsplash.com/photo-1555244162-803834f70033?auto=format&fit=crop&w=400&q=80'}
+                                        alt={ckItem.name}
+                                        className="w-9 h-9 rounded-lg object-cover border border-[#EDE1D1] shrink-0"
+                                      />
+                                      <span>{ckItem.name}</span>
+                                    </div>
+                                  </td>
                                   <td className="p-3">
                                     <span className="px-2 py-0.5 rounded-md bg-white text-[#7D0A14] border border-amber-200 text-[10px] font-bold">
                                       {ckItem.category}
