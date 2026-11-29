@@ -208,6 +208,23 @@ export const CentralKitchen = ({ shopsList = [], orders = [], inventoryList = []
     }
   });
 
+  // Central Kitchen Prepared Food Inventory (synced across all 3 retail branches)
+  const [kitchenFoodInventory, setKitchenFoodInventory] = useState(() => {
+    try {
+      const saved = localStorage.getItem('sumadhura_ck_prepared_inventory');
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const [newFoodItemForm, setNewFoodItemForm] = useState({
+    name: '',
+    category: 'Main Course',
+    qty: '25',
+    unit: 'kg'
+  });
+
   const [activeSubTab, setActiveSubTab] = useState('preparation'); // 'preparation' | 'allocation' | 'transfers' | 'branches' | 'indents'
   const [selectedBranchId, setSelectedBranchId] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -285,6 +302,56 @@ export const CentralKitchen = ({ shopsList = [], orders = [], inventoryList = []
       localStorage.setItem('sumadhura_ck_auto_entry', JSON.stringify(isAutoEntryEnabled));
     } catch {}
   }, [isAutoEntryEnabled]);
+
+  const persistKitchenInventory = (updated) => {
+    setKitchenFoodInventory(updated);
+    try {
+      localStorage.setItem('sumadhura_ck_prepared_inventory', JSON.stringify(updated));
+      window.dispatchEvent(new CustomEvent('sumadhura_ck_inventory_updated', { detail: updated }));
+    } catch {}
+  };
+
+  const handleAddKitchenFoodItem = (e) => {
+    e.preventDefault();
+    if (!newFoodItemForm.name.trim()) {
+      showToast?.('Please enter food item name.', 'error');
+      return;
+    }
+    const qtyNum = Number(newFoodItemForm.qty) || 1;
+    const perBranchDefault = Math.max(0, Math.floor(qtyNum / Math.max(1, shopsList.length || 3)));
+    const branchStocks = {};
+    shopsList.forEach((s) => {
+      branchStocks[s.id] = perBranchDefault;
+    });
+
+    const newItem = {
+      id: `CK-FOOD-${Date.now().toString().slice(-5)}`,
+      name: newFoodItemForm.name.trim(),
+      category: newFoodItemForm.category,
+      qty: qtyNum,
+      unit: newFoodItemForm.unit,
+      branchStocks,
+      addedAt: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })
+    };
+
+    persistKitchenInventory([newItem, ...kitchenFoodInventory]);
+    setNewFoodItemForm({ ...newFoodItemForm, name: '', qty: '25' });
+    showToast?.(`✅ Added "${newItem.name}" to Central Kitchen Inventory & synced to all ${shopsList.length} branches!`);
+  };
+
+  const handleAdjustKitchenFoodQty = (id, delta) => {
+    const updated = kitchenFoodInventory.map((item) => {
+      if (item.id !== id) return item;
+      const nextQty = Math.max(0, Number(item.qty || 0) + delta);
+      return { ...item, qty: nextQty };
+    });
+    persistKitchenInventory(updated);
+  };
+
+  const handleDeleteKitchenFoodItem = (id) => {
+    persistKitchenInventory(kitchenFoodInventory.filter((i) => i.id !== id));
+    showToast?.('Removed food item from Central Kitchen inventory', 'info');
+  };
 
   // =========================================================================
   // AUTOMATED ENTRY ENGINE (Orders + Low Stock + Branch Surplus Balancing)
@@ -960,7 +1027,7 @@ export const CentralKitchen = ({ shopsList = [], orders = [], inventoryList = []
           { id: 'preparation', label: 'Food Preparation Batches', count: batches.length, icon: Utensils },
           { id: 'allocation', label: 'Outlet Allocation & Dispatch', count: filteredAllocations.length, icon: Truck },
           { id: 'transfers', label: 'Branch-to-Branch Transfer', count: filteredTransfers.length, icon: ArrowRight },
-          { id: 'inventory', label: 'Kitchen & Branch Inventory', count: inventoryList.length, icon: Package },
+          { id: 'inventory', label: 'Kitchen & Branch Inventory', count: kitchenFoodInventory.length, icon: Package },
           { id: 'branches', label: 'Branches & Outlets', count: shopsList.length, icon: Store },
           { id: 'indents', label: 'Branch Kitchen Indents', count: filteredIndents.filter((i) => i.status === 'Pending').length, icon: ClipboardList }
         ].map((tab) => {
@@ -1371,172 +1438,248 @@ export const CentralKitchen = ({ shopsList = [], orders = [], inventoryList = []
       )}
 
       {/* ============================================================= */}
-      {/* TAB 3.5: KITCHEN & BRANCH INVENTORY (MAIN HUB + 3 BRANCHES)   */}
+      {/* TAB 3.5: CENTRAL KITCHEN PREPARED FOOD INVENTORY + 3 BRANCHES */}
       {/* ============================================================= */}
       {activeSubTab === 'inventory' && (
         <div className="space-y-5">
-          {/* 1. Main Central Kitchen Hub Inventory */}
+          {/* 1. Central Kitchen Prepared Food Entry Form */}
           <div className="bg-white rounded-3xl border border-[#EDE1D1] p-5 shadow-xs space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="px-2 py-0.5 rounded-md bg-amber-100 text-[#3D040A] text-[10px] font-black border border-amber-300">
-                    ⭐ MAIN CENTRAL KITCHEN HUB
-                  </span>
-                  <span className="text-xs font-bold text-slate-500">
-                    {inventoryList.length} Master Stock Items
-                  </span>
-                </div>
-                <h3 className="text-base font-black text-slate-900 mt-1">
-                  Main Central Kitchen Inventory
-                </h3>
-                <p className="text-xs text-slate-500">
-                  Master raw materials &amp; prepared bulk stock available at Central Kitchen for dispatch to all 3 branches
-                </p>
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="px-2 py-0.5 rounded-md bg-amber-100 text-[#3D040A] text-[10px] font-black border border-amber-300">
+                  ⭐ MAIN CENTRAL KITCHEN HUB
+                </span>
+                <span className="text-xs font-bold text-slate-500">
+                  {kitchenFoodInventory.length} Prepared Food Items
+                </span>
               </div>
-              <button
-                type="button"
-                onClick={() => setIsNewBatchOpen(true)}
-                className="px-4 py-2 rounded-xl bg-[#7D0A14] hover:bg-[#60060E] text-white text-xs font-black flex items-center gap-1.5 cursor-pointer shrink-0"
-              >
-                <Plus className="w-3.5 h-3.5 text-amber-300" />
-                <span>Prep Batch from Stock</span>
-              </button>
+              <h3 className="text-base font-black text-slate-900 mt-1">
+                Central Kitchen Prepared Food Inventory
+              </h3>
+              <p className="text-xs text-slate-500">
+                Enter the food items that Central Kitchen prepares and press <strong>+ Add</strong> — this list automatically shows in all 3 branches&apos; inventory.
+              </p>
             </div>
 
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse text-xs">
-                <thead>
-                  <tr className="border-b border-slate-200 text-slate-500 uppercase text-[10px] font-black">
-                    <th className="py-2.5 px-3">Item Name</th>
-                    <th className="py-2.5 px-3">Category</th>
-                    <th className="py-2.5 px-3">Central Kitchen Stock</th>
-                    <th className="py-2.5 px-3">Status</th>
-                    <th className="py-2.5 px-3 text-right">Action</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {inventoryList.map((item) => {
-                    const qty = Number(item.stock ?? item.stockQuantity ?? 50);
-                    const isLow = qty <= 20;
-                    const isOut = qty <= 0 || item.inStock === false;
-                    return (
+            {/* Add Prepared Food Item Bar */}
+            <form
+              onSubmit={handleAddKitchenFoodItem}
+              className="p-4 rounded-2xl bg-[#FAF5EC] border border-[#EDE1D1] grid grid-cols-1 sm:grid-cols-12 gap-3 items-end text-xs"
+            >
+              <div className="sm:col-span-4">
+                <label className="font-bold text-slate-700 block mb-1">Prepared Food Item *</label>
+                <input
+                  type="text"
+                  required
+                  value={newFoodItemForm.name}
+                  onChange={(e) => setNewFoodItemForm({ ...newFoodItemForm, name: e.target.value })}
+                  placeholder="e.g. Chicken Curry, Mutton Biryani, Sambar"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 font-semibold bg-white focus:outline-none focus:ring-2 focus:ring-[#7D0A14]/25"
+                />
+              </div>
+
+              <div className="sm:col-span-3">
+                <label className="font-bold text-slate-700 block mb-1">Category</label>
+                <select
+                  value={newFoodItemForm.category}
+                  onChange={(e) => setNewFoodItemForm({ ...newFoodItemForm, category: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 font-semibold bg-white"
+                >
+                  <option>Main Course</option>
+                  <option>Biryani &amp; Pulao</option>
+                  <option>Curries &amp; Gravies</option>
+                  <option>Morning Tiffin</option>
+                  <option>Snacks &amp; Chaat</option>
+                  <option>Sweets &amp; Desserts</option>
+                </select>
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className="font-bold text-slate-700 block mb-1">Quantity *</label>
+                <input
+                  type="number"
+                  min="1"
+                  required
+                  value={newFoodItemForm.qty}
+                  onChange={(e) => setNewFoodItemForm({ ...newFoodItemForm, qty: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 font-black text-[#7D0A14] bg-white"
+                />
+              </div>
+
+              <div className="sm:col-span-1">
+                <label className="font-bold text-slate-700 block mb-1">Unit</label>
+                <select
+                  value={newFoodItemForm.unit}
+                  onChange={(e) => setNewFoodItemForm({ ...newFoodItemForm, unit: e.target.value })}
+                  className="w-full px-2 py-2 rounded-xl border border-slate-200 font-semibold bg-white"
+                >
+                  <option value="kg">kg</option>
+                  <option value="grams">g</option>
+                  <option value="Litres">L</option>
+                  <option value="Trays">Trays</option>
+                  <option value="Pots">Pots</option>
+                </select>
+              </div>
+
+              <div className="sm:col-span-2">
+                <button
+                  type="submit"
+                  className="w-full py-2.5 px-4 rounded-xl bg-[#7D0A14] hover:bg-[#60060E] text-white font-black flex items-center justify-center gap-1.5 cursor-pointer shadow-sm active:scale-95"
+                >
+                  <Plus className="w-4 h-4 text-amber-300" />
+                  <span>Add</span>
+                </button>
+              </div>
+            </form>
+
+            {/* Central Kitchen Prepared Food List */}
+            {kitchenFoodInventory.length === 0 ? (
+              <div className="py-10 text-center border-2 border-dashed border-slate-200 rounded-2xl bg-[#FAF5EC]/30 space-y-1.5">
+                <Utensils className="w-8 h-8 text-slate-300 mx-auto" />
+                <div className="text-sm font-black text-slate-700">No Prepared Food Items Added Yet</div>
+                <p className="text-xs text-slate-500">
+                  Enter a dish above and click <strong>+ Add</strong> — it will appear here and in all 3 branches&apos; inventory.
+                </p>
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="border-b border-slate-200 text-slate-500 uppercase text-[10px] font-black">
+                      <th className="py-2.5 px-3">Food Item</th>
+                      <th className="py-2.5 px-3">Category</th>
+                      <th className="py-2.5 px-3">Central Kitchen Stock</th>
+                      <th className="py-2.5 px-3">Synced Branches</th>
+                      <th className="py-2.5 px-3 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {kitchenFoodInventory.map((item) => (
                       <tr key={item.id} className="hover:bg-[#FAF5EC]/40">
-                        <td className="py-2.5 px-3 font-bold text-slate-900">{item.name}</td>
-                        <td className="py-2.5 px-3 text-slate-600">{item.category || 'Grocery'}</td>
-                        <td className="py-2.5 px-3 font-black text-[#7D0A14]">
-                          {item.stock} {item.unit || item.retailUnit || ''}
+                        <td className="py-2.5 px-3 font-black text-slate-900">
+                          {item.name}
+                          <div className="text-[10px] text-slate-400 font-normal">Added at {item.addedAt}</div>
                         </td>
                         <td className="py-2.5 px-3">
-                          <span
-                            className={`px-2 py-0.5 rounded-full text-[10px] font-black border ${
-                              isOut
-                                ? 'bg-rose-50 text-rose-700 border-rose-200'
-                                : isLow
-                                ? 'bg-amber-50 text-amber-800 border-amber-200'
-                                : 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                            }`}
-                          >
-                            {isOut ? 'Out of Stock' : isLow ? 'Low Stock' : 'In Stock'}
+                          <span className="px-2 py-0.5 rounded-md bg-amber-50 text-[#7D0A14] border border-amber-200 text-[10px] font-bold">
+                            {item.category}
                           </span>
                         </td>
-                        <td className="py-2.5 px-3 text-right">
+                        <td className="py-2.5 px-3">
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => handleAdjustKitchenFoodQty(item.id, -5)}
+                              className="w-6 h-6 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 font-black cursor-pointer"
+                            >
+                              -
+                            </button>
+                            <span className="font-black text-[#7D0A14] min-w-[60px] text-center">
+                              {item.qty} {item.unit}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => handleAdjustKitchenFoodQty(item.id, 5)}
+                              className="w-6 h-6 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 font-black cursor-pointer"
+                            >
+                              +
+                            </button>
+                          </div>
+                        </td>
+                        <td className="py-2.5 px-3">
+                          <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-black">
+                            ✓ Shown in All {shopsList.length} Branches
+                          </span>
+                        </td>
+                        <td className="py-2.5 px-3 text-right space-x-1.5">
                           <button
                             type="button"
                             onClick={() => {
                               setNewBatchForm({
                                 ...newBatchForm,
                                 itemName: item.name,
-                                category: item.category || 'Main Course',
-                                preparedQty: '30',
-                                unit: 'kg'
+                                category: item.category,
+                                preparedQty: String(item.qty),
+                                unit: item.unit
                               });
                               setIsNewBatchOpen(true);
                             }}
-                            className="px-3 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-[#3D040A] text-[11px] font-black cursor-pointer"
+                            className="px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-[#3D040A] text-[11px] font-black cursor-pointer"
                           >
-                            + Prep &amp; Send
+                            + Prep Batch
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteKitchenFoodItem(item.id)}
+                            className="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 cursor-pointer align-middle"
+                            title="Remove"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
                           </button>
                         </td>
                       </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
 
-          {/* 2. All 3 Retail Branches Inventory Grid */}
+          {/* 2. Same Prepared Food Inventory Shown in All 3 Retail Branches */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
             {shopsList
               .filter((s) => selectedBranchId === 'all' || s.id === selectedBranchId)
-              .map((shop) => {
-                const branchInv = shop.inventory || [];
-                return (
-                  <div
-                    key={shop.id}
-                    className="bg-white rounded-3xl border border-[#EDE1D1] p-4 shadow-xs space-y-3 flex flex-col justify-between"
-                  >
+              .map((shop) => (
+                <div
+                  key={shop.id}
+                  className="bg-white rounded-3xl border border-[#EDE1D1] p-4 shadow-xs space-y-3"
+                >
+                  <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
                     <div>
-                      <div className="flex items-center justify-between border-b border-slate-100 pb-2.5 mb-2.5">
-                        <div>
-                          <div className="text-xs font-black text-[#7D0A14]">
-                            📍 {shop.shortName || shop.name}
-                          </div>
-                          <div className="text-[10px] text-slate-500">
-                            {shop.branchCode} • {branchInv.length} items tracked
-                          </div>
-                        </div>
-                        <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-black">
-                          Live Stock
-                        </span>
+                      <div className="text-xs font-black text-[#7D0A14]">
+                        📍 {shop.shortName || shop.name}
                       </div>
-
-                      <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
-                        {branchInv.map((bi) => {
-                          const bQty = Number(bi.stock ?? 0);
-                          return (
-                            <div
-                              key={bi.id}
-                              className="p-2.5 rounded-xl bg-[#FAF5EC]/60 border border-[#EDE1D1] flex items-center justify-between gap-2 text-xs"
-                            >
-                              <div className="min-w-0">
-                                <div className="font-bold text-slate-900 truncate">{bi.name}</div>
-                                <div className="text-[10px] text-slate-500">{bi.category}</div>
-                              </div>
-                              <div className="text-right shrink-0">
-                                <div
-                                  className={`font-black ${
-                                    bQty <= 30 ? 'text-rose-600' : 'text-emerald-700'
-                                  }`}
-                                >
-                                  {bQty} {bi.unit}
-                                </div>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setNewBatchForm({
-                                      ...newBatchForm,
-                                      itemName: bi.name,
-                                      category: bi.category || 'Branch Replenish',
-                                      preparedQty: '25',
-                                      unit: bi.unit || 'kg'
-                                    });
-                                    setIsNewBatchOpen(true);
-                                  }}
-                                  className="text-[10px] font-black text-[#7D0A14] hover:underline cursor-pointer"
-                                >
-                                  Send from Kitchen
-                                </button>
-                              </div>
-                            </div>
-                          );
-                        })}
+                      <div className="text-[10px] text-slate-500">
+                        {shop.branchCode} • Central Kitchen Food List
                       </div>
                     </div>
+                    <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-black">
+                      {kitchenFoodInventory.length} Items
+                    </span>
                   </div>
-                );
-              })}
+
+                  {kitchenFoodInventory.length === 0 ? (
+                    <div className="py-6 text-center text-[11px] text-slate-400 font-semibold">
+                      Add food items in Central Kitchen Inventory above to display here.
+                    </div>
+                  ) : (
+                    <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
+                      {kitchenFoodInventory.map((item) => {
+                        const branchAllocated = item.branchStocks?.[shop.id] ?? 0;
+                        return (
+                          <div
+                            key={item.id}
+                            className="p-2.5 rounded-xl bg-[#FAF5EC]/60 border border-[#EDE1D1] flex items-center justify-between gap-2 text-xs"
+                          >
+                            <div className="min-w-0">
+                              <div className="font-bold text-slate-900 truncate">{item.name}</div>
+                              <div className="text-[10px] text-slate-500">{item.category}</div>
+                            </div>
+                            <div className="text-right shrink-0">
+                              <div className="font-black text-[#7D0A14]">
+                                {branchAllocated} {item.unit}
+                              </div>
+                              <div className="text-[9px] text-emerald-700 font-bold">
+                                Kitchen Pool: {item.qty} {item.unit}
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              ))}
           </div>
         </div>
       )}

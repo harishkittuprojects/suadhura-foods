@@ -1265,6 +1265,34 @@ export const AdminPage = () => {
     }
   });
 
+  // Central Kitchen Prepared Food Inventory (synced into every branch's inventory view)
+  const [ckPreparedInventory, setCkPreparedInventory] = useState(() => {
+    try {
+      const saved = localStorage.getItem('sumadhura_ck_prepared_inventory');
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  useEffect(() => {
+    const syncCkInv = () => {
+      try {
+        const saved = localStorage.getItem('sumadhura_ck_prepared_inventory');
+        if (saved) setCkPreparedInventory(JSON.parse(saved));
+      } catch {}
+    };
+    const onStorage = (e) => {
+      if (e.key === 'sumadhura_ck_prepared_inventory') syncCkInv();
+    };
+    window.addEventListener('storage', onStorage);
+    window.addEventListener('sumadhura_ck_inventory_updated', syncCkInv);
+    return () => {
+      window.removeEventListener('storage', onStorage);
+      window.removeEventListener('sumadhura_ck_inventory_updated', syncCkInv);
+    };
+  }, []);
+
   // Keep Admin inventoryList in real-time sync with Online Checkout & POS Counter deductions
   useEffect(() => {
     const syncInventoryFromStorage = () => {
@@ -3127,6 +3155,50 @@ export const AdminPage = () => {
                         </tbody>
                       </table>
                     </div>
+
+                    {/* Central Kitchen Prepared Food Inventory for this Branch */}
+                    {ckPreparedInventory.length > 0 && (
+                      <div className="pt-4 space-y-2.5">
+                        <div className="flex items-center justify-between">
+                          <h4 className="text-xs font-black text-[#7D0A14] uppercase tracking-wider">
+                            Central Kitchen Prepared Food Inventory ({ckPreparedInventory.length})
+                          </h4>
+                          <span className="text-[11px] text-emerald-700 font-bold">
+                            Auto-Synced from Main Central Kitchen
+                          </span>
+                        </div>
+                        <div className="overflow-x-auto rounded-2xl border border-amber-200 bg-amber-50/20">
+                          <table className="w-full min-w-[500px] text-left text-xs">
+                            <thead>
+                              <tr className="bg-[#FAF5EC] text-slate-700 font-extrabold border-b border-[#EDE1D1]">
+                                <th className="p-3 rounded-l-xl">Prepared Food Item</th>
+                                <th className="p-3">Category</th>
+                                <th className="p-3">Branch Allocation</th>
+                                <th className="p-3 rounded-r-xl">Central Kitchen Pool</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100 font-medium">
+                              {ckPreparedInventory.map((ckItem) => (
+                                <tr key={ckItem.id} className="hover:bg-[#FAF5EC]/40">
+                                  <td className="p-3 font-bold text-slate-900">{ckItem.name}</td>
+                                  <td className="p-3">
+                                    <span className="px-2 py-0.5 rounded-md bg-white text-[#7D0A14] border border-amber-200 text-[10px] font-bold">
+                                      {ckItem.category}
+                                    </span>
+                                  </td>
+                                  <td className="p-3 font-black text-[#7D0A14]">
+                                    {ckItem.branchStocks?.[currentShop.id] ?? 0} {ckItem.unit}
+                                  </td>
+                                  <td className="p-3 font-bold text-emerald-700">
+                                    {ckItem.qty} {ckItem.unit}
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 )}
 
@@ -3186,6 +3258,50 @@ export const AdminPage = () => {
                         </tbody>
                       </table>
                     </div>
+
+                    {/* Central Kitchen Prepared Food Inventory for this Branch */}
+                    {ckPreparedInventory.length > 0 && (
+                      <div className="pt-4 space-y-2.5">
+                        <div className="flex items-center justify-between">
+                          <h4 className="text-xs font-black text-[#7D0A14] uppercase tracking-wider">
+                            Central Kitchen Prepared Food Inventory ({ckPreparedInventory.length})
+                          </h4>
+                          <span className="text-[11px] text-emerald-700 font-bold">
+                            Auto-Synced from Main Central Kitchen
+                          </span>
+                        </div>
+                        <div className="overflow-x-auto rounded-2xl border border-amber-200 bg-amber-50/20">
+                          <table className="w-full min-w-[500px] text-left text-xs">
+                            <thead>
+                              <tr className="bg-[#FAF5EC] text-slate-700 font-extrabold border-b border-[#EDE1D1]">
+                                <th className="p-3 rounded-l-xl">Prepared Food Item</th>
+                                <th className="p-3">Category</th>
+                                <th className="p-3">Branch Allocation</th>
+                                <th className="p-3 rounded-r-xl">Central Kitchen Pool</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100 font-medium">
+                              {ckPreparedInventory.map((ckItem) => (
+                                <tr key={ckItem.id} className="hover:bg-[#FAF5EC]/40">
+                                  <td className="p-3 font-bold text-slate-900">{ckItem.name}</td>
+                                  <td className="p-3">
+                                    <span className="px-2 py-0.5 rounded-md bg-white text-[#7D0A14] border border-amber-200 text-[10px] font-bold">
+                                      {ckItem.category}
+                                    </span>
+                                  </td>
+                                  <td className="p-3 font-black text-[#7D0A14]">
+                                    {ckItem.branchStocks?.[currentShop.id] ?? 0} {ckItem.unit}
+                                  </td>
+                                  <td className="p-3 font-bold text-emerald-700">
+                                    {ckItem.qty} {ckItem.unit}
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 )}
 
