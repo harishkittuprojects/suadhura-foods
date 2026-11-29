@@ -960,6 +960,7 @@ export const CentralKitchen = ({ shopsList = [], orders = [], inventoryList = []
           { id: 'preparation', label: 'Food Preparation Batches', count: batches.length, icon: Utensils },
           { id: 'allocation', label: 'Outlet Allocation & Dispatch', count: filteredAllocations.length, icon: Truck },
           { id: 'transfers', label: 'Branch-to-Branch Transfer', count: filteredTransfers.length, icon: ArrowRight },
+          { id: 'inventory', label: 'Kitchen & Branch Inventory', count: inventoryList.length, icon: Package },
           { id: 'branches', label: 'Branches & Outlets', count: shopsList.length, icon: Store },
           { id: 'indents', label: 'Branch Kitchen Indents', count: filteredIndents.filter((i) => i.status === 'Pending').length, icon: ClipboardList }
         ].map((tab) => {
@@ -1365,6 +1366,177 @@ export const CentralKitchen = ({ shopsList = [], orders = [], inventoryList = []
                 </div>
               );
             })}
+          </div>
+        </div>
+      )}
+
+      {/* ============================================================= */}
+      {/* TAB 3.5: KITCHEN & BRANCH INVENTORY (MAIN HUB + 3 BRANCHES)   */}
+      {/* ============================================================= */}
+      {activeSubTab === 'inventory' && (
+        <div className="space-y-5">
+          {/* 1. Main Central Kitchen Hub Inventory */}
+          <div className="bg-white rounded-3xl border border-[#EDE1D1] p-5 shadow-xs space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="px-2 py-0.5 rounded-md bg-amber-100 text-[#3D040A] text-[10px] font-black border border-amber-300">
+                    ⭐ MAIN CENTRAL KITCHEN HUB
+                  </span>
+                  <span className="text-xs font-bold text-slate-500">
+                    {inventoryList.length} Master Stock Items
+                  </span>
+                </div>
+                <h3 className="text-base font-black text-slate-900 mt-1">
+                  Main Central Kitchen Inventory
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Master raw materials &amp; prepared bulk stock available at Central Kitchen for dispatch to all 3 branches
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsNewBatchOpen(true)}
+                className="px-4 py-2 rounded-xl bg-[#7D0A14] hover:bg-[#60060E] text-white text-xs font-black flex items-center gap-1.5 cursor-pointer shrink-0"
+              >
+                <Plus className="w-3.5 h-3.5 text-amber-300" />
+                <span>Prep Batch from Stock</span>
+              </button>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="border-b border-slate-200 text-slate-500 uppercase text-[10px] font-black">
+                    <th className="py-2.5 px-3">Item Name</th>
+                    <th className="py-2.5 px-3">Category</th>
+                    <th className="py-2.5 px-3">Central Kitchen Stock</th>
+                    <th className="py-2.5 px-3">Status</th>
+                    <th className="py-2.5 px-3 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {inventoryList.map((item) => {
+                    const qty = Number(item.stock ?? item.stockQuantity ?? 50);
+                    const isLow = qty <= 20;
+                    const isOut = qty <= 0 || item.inStock === false;
+                    return (
+                      <tr key={item.id} className="hover:bg-[#FAF5EC]/40">
+                        <td className="py-2.5 px-3 font-bold text-slate-900">{item.name}</td>
+                        <td className="py-2.5 px-3 text-slate-600">{item.category || 'Grocery'}</td>
+                        <td className="py-2.5 px-3 font-black text-[#7D0A14]">
+                          {item.stock} {item.unit || item.retailUnit || ''}
+                        </td>
+                        <td className="py-2.5 px-3">
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-black border ${
+                              isOut
+                                ? 'bg-rose-50 text-rose-700 border-rose-200'
+                                : isLow
+                                ? 'bg-amber-50 text-amber-800 border-amber-200'
+                                : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                            }`}
+                          >
+                            {isOut ? 'Out of Stock' : isLow ? 'Low Stock' : 'In Stock'}
+                          </span>
+                        </td>
+                        <td className="py-2.5 px-3 text-right">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setNewBatchForm({
+                                ...newBatchForm,
+                                itemName: item.name,
+                                category: item.category || 'Main Course',
+                                preparedQty: '30',
+                                unit: 'kg'
+                              });
+                              setIsNewBatchOpen(true);
+                            }}
+                            className="px-3 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-[#3D040A] text-[11px] font-black cursor-pointer"
+                          >
+                            + Prep &amp; Send
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* 2. All 3 Retail Branches Inventory Grid */}
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            {shopsList
+              .filter((s) => selectedBranchId === 'all' || s.id === selectedBranchId)
+              .map((shop) => {
+                const branchInv = shop.inventory || [];
+                return (
+                  <div
+                    key={shop.id}
+                    className="bg-white rounded-3xl border border-[#EDE1D1] p-4 shadow-xs space-y-3 flex flex-col justify-between"
+                  >
+                    <div>
+                      <div className="flex items-center justify-between border-b border-slate-100 pb-2.5 mb-2.5">
+                        <div>
+                          <div className="text-xs font-black text-[#7D0A14]">
+                            📍 {shop.shortName || shop.name}
+                          </div>
+                          <div className="text-[10px] text-slate-500">
+                            {shop.branchCode} • {branchInv.length} items tracked
+                          </div>
+                        </div>
+                        <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-black">
+                          Live Stock
+                        </span>
+                      </div>
+
+                      <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
+                        {branchInv.map((bi) => {
+                          const bQty = Number(bi.stock ?? 0);
+                          return (
+                            <div
+                              key={bi.id}
+                              className="p-2.5 rounded-xl bg-[#FAF5EC]/60 border border-[#EDE1D1] flex items-center justify-between gap-2 text-xs"
+                            >
+                              <div className="min-w-0">
+                                <div className="font-bold text-slate-900 truncate">{bi.name}</div>
+                                <div className="text-[10px] text-slate-500">{bi.category}</div>
+                              </div>
+                              <div className="text-right shrink-0">
+                                <div
+                                  className={`font-black ${
+                                    bQty <= 30 ? 'text-rose-600' : 'text-emerald-700'
+                                  }`}
+                                >
+                                  {bQty} {bi.unit}
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setNewBatchForm({
+                                      ...newBatchForm,
+                                      itemName: bi.name,
+                                      category: bi.category || 'Branch Replenish',
+                                      preparedQty: '25',
+                                      unit: bi.unit || 'kg'
+                                    });
+                                    setIsNewBatchOpen(true);
+                                  }}
+                                  className="text-[10px] font-black text-[#7D0A14] hover:underline cursor-pointer"
+                                >
+                                  Send from Kitchen
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
           </div>
         </div>
       )}
