@@ -218,13 +218,16 @@ export const CentralKitchen = ({ shopsList = [], orders = [], inventoryList = []
   const [isTransferModalOpen, setIsTransferModalOpen] = useState(false);
   const [isNewIndentOpen, setIsNewIndentOpen] = useState(false);
 
+  const mainBranch = shopsList[0] || { id: 'shop1', shortName: 'Branch 1 (Madhapur)' };
+  const remainingBranches = shopsList.slice(1);
+
   const [transferForm, setTransferForm] = useState({
-    fromBranchId: shopsList[1]?.id || 'shop2',
-    toBranchId: shopsList[0]?.id || 'shop1',
+    fromBranchId: mainBranch.id,
+    toBranchId: remainingBranches[0]?.id || 'shop2',
     itemName: '',
     qty: '',
     unit: 'kg',
-    reason: '',
+    reason: 'Main Branch sending prepared food to remaining branch',
     driver: '',
     eta: ''
   });
@@ -318,38 +321,41 @@ export const CentralKitchen = ({ shopsList = [], orders = [], inventoryList = []
       if (!exists) {
         const batchId = `AUTO-CK-${Date.now().toString().slice(-4)}${idx}`;
         const prepQty = 30;
-        const targetBranch = shopsList[idx % Math.max(1, shopsList.length)] || { id: 'shop1', shortName: 'Branch 1 (Madhapur)' };
+        const targets = remainingBranches.length > 0 ? remainingBranches : [mainBranch];
+        const perBranchQty = Math.max(1, Math.floor(prepQty / targets.length));
         nextBatches.unshift({
           id: batchId,
           itemName: item.name,
           category: item.category || 'Auto-Replenish',
-          shift: 'Automated Trigger',
+          shift: 'Main Branch Prep',
           preparedQty: prepQty,
-          allocatedQty: 15,
+          allocatedQty: perBranchQty * targets.length,
           unit: item.unit || 'kg',
-          chef: 'Auto Kitchen Queue',
+          chef: `Main Branch (${mainBranch.shortName || 'Branch 1'})`,
           tempCheck: 'SLA Active • On-Time',
           status: 'Ready for Allocation',
           isAutomated: true,
           createdAt: `Auto • ${nowTime}`
         });
-        nextAllocs.unshift({
-          id: `AUTO-ALC-${Date.now().toString().slice(-4)}${idx}`,
-          batchId,
-          itemName: item.name,
-          branchId: targetBranch.id,
-          branchName: targetBranch.shortName || targetBranch.name,
-          qty: 15,
-          unit: item.unit || 'kg',
-          driver: 'Auto-Assigned Fleet',
-          dispatchedAt: nowTime,
-          expectedArrival: 'Within 30 mins',
-          slaStatus: 'On-Time',
-          isAutomated: true,
-          status: 'Allocated'
+        targets.forEach((tb, tIdx) => {
+          nextAllocs.unshift({
+            id: `AUTO-ALC-${Date.now().toString().slice(-4)}${idx}${tIdx}`,
+            batchId,
+            itemName: item.name,
+            branchId: tb.id,
+            branchName: tb.shortName || tb.name,
+            qty: perBranchQty,
+            unit: item.unit || 'kg',
+            driver: `Main Branch Van #0${tIdx + 1}`,
+            dispatchedAt: nowTime,
+            expectedArrival: 'Within 30 mins',
+            slaStatus: 'On-Time',
+            isAutomated: true,
+            status: 'Allocated'
+          });
+          addedAllocs++;
         });
         addedBatches++;
-        addedAllocs++;
       }
     });
 
@@ -359,38 +365,42 @@ export const CentralKitchen = ({ shopsList = [], orders = [], inventoryList = []
       );
       if (!exists) {
         const batchId = `AUTO-ORD-${Date.now().toString().slice(-4)}${idx}`;
-        const targetBranch = shopsList.find((s) => s.id === oi.branchId) || shopsList[0] || { id: 'shop1', shortName: 'Branch 1 (Madhapur)' };
+        const targets = remainingBranches.length > 0 ? remainingBranches : [mainBranch];
+        const prepQty = Math.max(12, oi.qty * 6);
+        const perBranchQty = Math.max(2, Math.floor(prepQty / targets.length));
         nextBatches.unshift({
           id: batchId,
           itemName: oi.name,
           category: 'Live Order Prep',
-          shift: 'Instant Demand',
-          preparedQty: Math.max(10, oi.qty * 5),
-          allocatedQty: Math.max(5, oi.qty * 2),
+          shift: 'Main Branch Dispatch',
+          preparedQty: prepQty,
+          allocatedQty: perBranchQty * targets.length,
           unit: 'kg',
-          chef: 'Auto Kitchen Queue',
+          chef: `Main Branch (${mainBranch.shortName || 'Branch 1'})`,
           tempCheck: 'On-Time Priority',
-          status: 'Cooking',
+          status: 'Ready for Allocation',
           isAutomated: true,
           createdAt: `Order Auto • ${nowTime}`
         });
-        nextAllocs.unshift({
-          id: `AUTO-ALC-O${Date.now().toString().slice(-3)}${idx}`,
-          batchId,
-          itemName: oi.name,
-          branchId: targetBranch.id,
-          branchName: targetBranch.shortName || targetBranch.name,
-          qty: Math.max(5, oi.qty * 2),
-          unit: 'kg',
-          driver: 'Auto-Assigned Rider',
-          dispatchedAt: nowTime,
-          expectedArrival: 'Within 25 mins',
-          slaStatus: 'On-Time',
-          isAutomated: true,
-          status: 'In Transit'
+        targets.forEach((tb, tIdx) => {
+          nextAllocs.unshift({
+            id: `AUTO-ALC-O${Date.now().toString().slice(-3)}${idx}${tIdx}`,
+            batchId,
+            itemName: oi.name,
+            branchId: tb.id,
+            branchName: tb.shortName || tb.name,
+            qty: perBranchQty,
+            unit: 'kg',
+            driver: `Main Branch Rider #0${tIdx + 1}`,
+            dispatchedAt: nowTime,
+            expectedArrival: 'Within 25 mins',
+            slaStatus: 'On-Time',
+            isAutomated: true,
+            status: 'In Transit'
+          });
+          addedAllocs++;
         });
         addedBatches++;
-        addedAllocs++;
       }
     });
 
@@ -702,6 +712,49 @@ export const CentralKitchen = ({ shopsList = [], orders = [], inventoryList = []
     showToast?.(`Transfer ${trfId} marked as ${nextStatus}`);
   };
 
+  // Send remaining prepared food from Main Branch to all remaining branches
+  const handleSendToRemainingBranches = (batch) => {
+    const remaining = Math.max(0, Number(batch.preparedQty) - Number(batch.allocatedQty || 0));
+    if (remaining <= 0) return;
+
+    const targets = remainingBranches.length > 0 ? remainingBranches : shopsList;
+    if (targets.length === 0) return;
+
+    const baseQty = Math.floor(remaining / targets.length);
+    const extra = remaining % targets.length;
+    const nowTime = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+
+    const newAllocs = [];
+    targets.forEach((tb, idx) => {
+      const qtyForBranch = baseQty + (idx < extra ? 1 : 0);
+      if (qtyForBranch <= 0) return;
+      newAllocs.push({
+        id: `ALLOC-${Date.now().toString().slice(-4)}-${idx + 1}`,
+        batchId: batch.id,
+        itemName: batch.itemName,
+        branchId: tb.id,
+        branchName: tb.shortName || tb.name,
+        qty: qtyForBranch,
+        unit: batch.unit,
+        driver: `Main Branch Fleet #0${idx + 1}`,
+        dispatchedAt: nowTime,
+        expectedArrival: 'Within 30 mins',
+        slaStatus: 'On-Time',
+        status: 'In Transit'
+      });
+    });
+
+    setAllocations([...newAllocs, ...allocations]);
+    setBatches(
+      batches.map((b) =>
+        b.id === batch.id
+          ? { ...b, allocatedQty: Number(b.preparedQty), status: 'Dispatched' }
+          : b
+      )
+    );
+    showToast?.(`🚚 Main Branch sent ${remaining} ${batch.unit} of ${batch.itemName} to ${targets.length} remaining branches!`);
+  };
+
   return (
     <div className="space-y-5 animate-in fade-in duration-200">
       {/* ============================================================= */}
@@ -835,11 +888,12 @@ export const CentralKitchen = ({ shopsList = [], orders = [], inventoryList = []
           >
             All Branches ({shopsList.length})
           </button>
-          {shopsList.map((shop) => {
+          {shopsList.map((shop, idx) => {
             const branchAllocated = allocations
               .filter((a) => a.branchId === shop.id)
               .reduce((sum, a) => sum + Number(a.qty || 0), 0);
             const isSelected = selectedBranchId === shop.id;
+            const isMain = idx === 0;
             return (
               <button
                 key={shop.id}
@@ -851,7 +905,12 @@ export const CentralKitchen = ({ shopsList = [], orders = [], inventoryList = []
                     : 'bg-white text-slate-700 border-slate-200 hover:bg-[#FAF5EC]'
                 }`}
               >
-                <span>📍 {shop.shortName || shop.name}</span>
+                <span>{isMain ? '⭐' : '📍'} {shop.shortName || shop.name}</span>
+                {isMain && (
+                  <span className="px-1.5 py-0.5 rounded bg-amber-300 text-[#3D040A] text-[9px] font-black uppercase">
+                    Main
+                  </span>
+                )}
                 <span
                   className={`px-1.5 py-0.5 rounded-md text-[10px] font-black ${
                     isSelected ? 'bg-amber-400 text-[#3D040A]' : 'bg-slate-100 text-slate-700'
@@ -989,15 +1048,28 @@ export const CentralKitchen = ({ shopsList = [], orders = [], inventoryList = []
                       ))}
                     </select>
 
+                    {remaining > 0 && remainingBranches.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => handleSendToRemainingBranches(batch)}
+                        className="px-3.5 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 border border-amber-300 text-[#3D040A] text-xs font-black flex items-center gap-1.5 cursor-pointer transition-all"
+                        title="Split and send remaining quantity from Main Branch to all remaining branches"
+                      >
+                        <ArrowRight className="w-3.5 h-3.5 text-[#7D0A14]" />
+                        <span>Send to Remaining Branches</span>
+                      </button>
+                    )}
+
                     <button
                       type="button"
                       disabled={remaining <= 0}
                       onClick={() => {
                         setAllocateBatch(batch);
                         setAllocForm({
-                          branchId: shopsList[0]?.id || 'shop1',
+                          branchId: remainingBranches[0]?.id || shopsList[0]?.id || 'shop2',
                           qty: String(Math.min(20, remaining)),
-                          driver: 'Ramesh K. (Van #02)'
+                          driver: 'Ramesh K. (Van #02)',
+                          expectedArrival: 'Within 30 mins'
                         });
                       }}
                       className={`px-3.5 py-1.5 rounded-xl text-xs font-black flex items-center gap-1.5 transition-all ${
