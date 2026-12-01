@@ -331,6 +331,9 @@ export const CentralKitchen = ({ shopsList = [], orders = [], inventoryList = []
     try {
       localStorage.setItem('sumadhura_ck_prepared_inventory', JSON.stringify(updated));
       window.dispatchEvent(new CustomEvent('sumadhura_ck_inventory_updated', { detail: updated }));
+      const bc = new BroadcastChannel('sumadhura_sync_channel');
+      bc.postMessage({ type: 'CK_INVENTORY_UPDATED' });
+      bc.close();
     } catch {}
   };
 

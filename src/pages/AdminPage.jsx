@@ -1287,9 +1287,17 @@ export const AdminPage = () => {
     };
     window.addEventListener('storage', onStorage);
     window.addEventListener('sumadhura_ck_inventory_updated', syncCkInv);
+    let bc;
+    try {
+      bc = new BroadcastChannel('sumadhura_sync_channel');
+      bc.onmessage = (e) => {
+        if (e.data?.type === 'CK_INVENTORY_UPDATED') syncCkInv();
+      };
+    } catch {}
     return () => {
       window.removeEventListener('storage', onStorage);
       window.removeEventListener('sumadhura_ck_inventory_updated', syncCkInv);
+      try { bc?.close(); } catch {}
     };
   }, []);
 
@@ -3035,7 +3043,7 @@ export const AdminPage = () => {
                     </span>
                   </div>
                   <div className="text-xl sm:text-2xl font-black text-[#3D040A] mt-1">
-                    {currentShop?.inventory?.length || 6} Fresh SKUs
+                    {(currentShop?.inventory?.length || 6) + ckPreparedInventory.length} Fresh SKUs
                   </div>
                   <span className="text-[10px] text-emerald-700 font-bold block mt-0.5">
                     100% In-Stock & Fresh
