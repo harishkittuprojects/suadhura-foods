@@ -947,49 +947,6 @@ export const CentralKitchen = ({ shopsList = [], orders = [], inventoryList = []
       </div>
 
       {/* ============================================================= */}
-      {/* KPI SUMMARY CARDS                                             */}
-      {/* ============================================================= */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white rounded-2xl border border-[#EDE1D1] p-4 shadow-2xs">
-          <div className="flex items-center justify-between text-xs font-bold text-slate-500">
-            <span>Active Prep Batches</span>
-            <Flame className="w-4 h-4 text-amber-600" />
-          </div>
-          <div className="text-2xl font-black text-slate-900 mt-1">{batches.length}</div>
-          <div className="text-[11px] font-semibold text-amber-700 mt-0.5">
-            {stats.activeCooking} cooking • {stats.readyCount} ready
-          </div>
-        </div>
-
-        <div className="bg-white rounded-2xl border border-[#EDE1D1] p-4 shadow-2xs">
-          <div className="flex items-center justify-between text-xs font-bold text-slate-500">
-            <span>Prepared Volume</span>
-            <ChefHat className="w-4 h-4 text-[#7D0A14]" />
-          </div>
-          <div className="text-2xl font-black text-[#7D0A14] mt-1">{stats.totalPrepared} kg</div>
-          <div className="text-[11px] font-semibold text-slate-500 mt-0.5">Across all kitchen shifts</div>
-        </div>
-
-        <div className="bg-white rounded-2xl border border-[#EDE1D1] p-4 shadow-2xs">
-          <div className="flex items-center justify-between text-xs font-bold text-slate-500">
-            <span>Allocated to Outlets</span>
-            <Truck className="w-4 h-4 text-emerald-600" />
-          </div>
-          <div className="text-2xl font-black text-emerald-700 mt-1">{stats.totalAllocated} kg</div>
-          <div className="text-[11px] font-semibold text-slate-500 mt-0.5">{allocations.length} branch dispatches</div>
-        </div>
-
-        <div className="bg-white rounded-2xl border border-[#EDE1D1] p-4 shadow-2xs">
-          <div className="flex items-center justify-between text-xs font-bold text-slate-500">
-            <span>Branch Indents</span>
-            <ClipboardList className="w-4 h-4 text-blue-600" />
-          </div>
-          <div className="text-2xl font-black text-slate-900 mt-1">{stats.pendingIndents}</div>
-          <div className="text-[11px] font-semibold text-blue-700 mt-0.5">Pending outlet requests</div>
-        </div>
-      </div>
-
-      {/* ============================================================= */}
       {/* BRANCHES / OUTLETS SCOPE BAR                                  */}
       {/* ============================================================= */}
       <div className="bg-white rounded-2xl border border-[#EDE1D1] p-3.5 shadow-2xs flex flex-wrap items-center justify-between gap-3">
@@ -1446,21 +1403,29 @@ export const CentralKitchen = ({ shopsList = [], orders = [], inventoryList = []
               </p>
             </div>
 
-            {/* Add Prepared Food Item Bar */}
+            {/* Add Prepared Food Item Bar with Live Auto-Image Preview */}
             <form
               onSubmit={handleAddKitchenFoodItem}
               className="p-4 rounded-2xl bg-[#FAF5EC] border border-[#EDE1D1] grid grid-cols-1 sm:grid-cols-12 gap-3 items-end text-xs"
             >
               <div className="sm:col-span-4">
                 <label className="font-bold text-slate-700 block mb-1">Prepared Food Item *</label>
-                <input
-                  type="text"
-                  required
-                  value={newFoodItemForm.name}
-                  onChange={(e) => setNewFoodItemForm({ ...newFoodItemForm, name: e.target.value })}
-                  placeholder="e.g. Chicken Curry, Mutton Biryani, Sambar"
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 font-semibold bg-white focus:outline-none focus:ring-2 focus:ring-[#7D0A14]/25"
-                />
+                <div className="flex items-center gap-2">
+                  <img
+                    src={getDefaultFoodImage(newFoodItemForm.name, newFoodItemForm.category)}
+                    alt="Food preview"
+                    className="w-10 h-10 rounded-xl object-cover border border-[#EDE1D1] shrink-0 bg-white shadow-2xs"
+                    title="Auto-selected food image"
+                  />
+                  <input
+                    type="text"
+                    required
+                    value={newFoodItemForm.name}
+                    onChange={(e) => setNewFoodItemForm({ ...newFoodItemForm, name: e.target.value })}
+                    placeholder="e.g. Chicken Curry, Mutton Biryani, Sambar"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 font-semibold bg-white focus:outline-none focus:ring-2 focus:ring-[#7D0A14]/25"
+                  />
+                </div>
               </div>
 
               <div className="sm:col-span-3">
