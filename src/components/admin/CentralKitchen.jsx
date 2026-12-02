@@ -1547,6 +1547,49 @@ export const CentralKitchen = ({ isMainBranch = false, shopsList = [], orders = 
               </div>
             </form>
 
+            {/* Not Reached Items Alert (Reflected live from Branches) */}
+            {(() => {
+              const notReachedList = [];
+              kitchenFoodInventory.forEach((item) => {
+                shopsList.forEach((shop) => {
+                  if (item.branchDeliveryStatus?.[shop.id] === 'not_reached') {
+                    notReachedList.push({
+                      key: `${item.id}-${shop.id}`,
+                      branchName: shop.shortName || shop.name,
+                      itemName: item.name,
+                      qty: item.branchStocks?.[shop.id] ?? item.qty,
+                      unit: item.unit,
+                    });
+                  }
+                });
+              });
+              if (notReachedList.length === 0) return null;
+              return (
+                <div className="p-3.5 rounded-2xl bg-amber-50/90 border border-amber-300 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="text-xs font-black text-amber-900">
+                      ⚠️ Not Reached Items Reported by Branches ({notReachedList.length})
+                    </div>
+                    <span className="text-[10px] font-bold text-amber-700">
+                      Live from Branches
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {notReachedList.map((entry) => (
+                      <span
+                        key={entry.key}
+                        className="px-2.5 py-1 rounded-xl bg-white border border-amber-300 text-[11px] font-bold text-slate-800 shadow-2xs"
+                      >
+                        <strong className="text-[#7D0A14]">📍 {entry.branchName}:</strong>{' '}
+                        {entry.itemName} ({entry.qty} {entry.unit}) —{' '}
+                        <span className="text-amber-700 font-black">Not Reached</span>
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              );
+            })()}
+
             {/* Central Kitchen Prepared Food List */}
             {kitchenFoodInventory.length === 0 ? (
               <div className="py-10 text-center border-2 border-dashed border-slate-200 rounded-2xl bg-[#FAF5EC]/30 space-y-1.5">
@@ -1614,9 +1657,22 @@ export const CentralKitchen = ({ isMainBranch = false, shopsList = [], orders = 
                           </div>
                         </td>
                         <td className="py-2.5 px-3">
-                          <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-black">
-                            ✓ Shown in All {shopsList.length} Branches
-                          </span>
+                          <div className="space-y-1">
+                            <span className="inline-block px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-black">
+                              ✓ Shown in All {shopsList.length} Branches
+                            </span>
+                            {(() => {
+                              const notReachedBranches = shopsList.filter(
+                                (s) => item.branchDeliveryStatus?.[s.id] === 'not_reached'
+                              );
+                              if (notReachedBranches.length === 0) return null;
+                              return (
+                                <div className="text-[10px] font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2 py-0.5 w-fit">
+                                  ⚠️ Not Reached: {notReachedBranches.map((s) => s.shortName || s.name).join(', ')}
+                                </div>
+                              );
+                            })()}
+                          </div>
                         </td>
                         <td className="py-2.5 px-3 text-center">
                           {(() => {
