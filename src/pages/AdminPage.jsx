@@ -552,6 +552,59 @@ export const AdminPage = () => {
     showToast(`🏪 Added ${newShop.shortName}! Route /branch${nextNum} is now live.`, 'success');
   };
 
+  const [authenticatedBranches, setAuthenticatedBranches] = useState(() => {
+    try {
+      const saved = sessionStorage.getItem('sumadhura_auth_branches');
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const markBranchAuthenticated = (branchKey) => {
+    setAuthenticatedBranches((prev) => {
+      if (prev.includes(branchKey)) return prev;
+      const next = [...prev, branchKey];
+      try {
+        sessionStorage.setItem('sumadhura_auth_branches', JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  };
+
+  const openBranchWithAuth = (branchOrMain, loginIdHint) => {
+    const key = branchOrMain === 'main-branch' ? 'main-branch' : branchOrMain.id;
+    if (authenticatedBranches.includes(key)) {
+      if (branchOrMain === 'main-branch') {
+        setActiveTab('main-branch');
+        try {
+          if (window.history && window.history.pushState) {
+            window.history.pushState(null, '', '/main-branch');
+          }
+        } catch {}
+        showToast('⭐ Opened Main Branch (Central Kitchen Hub)', 'success');
+      } else {
+        const branchNum = getBranchNum(branchOrMain, '1');
+        setCurrentShop(branchOrMain);
+        try {
+          localStorage.setItem('sumadhura_active_shop_id', branchOrMain.id);
+          if (window.history && window.history.pushState) {
+            window.history.pushState(null, '', `/branch${branchNum}`);
+          }
+        } catch {}
+        setActiveTab('shop-store-details');
+        showToast(`🏪 Opened ${branchOrMain.shortName} (/branch${branchNum})`, 'success');
+      }
+      setSidebarOpen(false);
+      return;
+    }
+
+    setShopLoginForm({ loginId: loginIdHint, password: '' });
+    setShopLoginError('');
+    setIsShopLoginModalOpen(true);
+    setSidebarOpen(false);
+  };
+
   const handleShopLogin = (loginIdOrShop, enteredPassword) => {
     if (
       loginIdOrShop === 'main-branch' ||
@@ -560,11 +613,12 @@ export const AdminPage = () => {
           loginIdOrShop.trim().toLowerCase()
         ))
     ) {
-      if (loginIdOrShop !== 'main-branch' && enteredPassword !== undefined && enteredPassword !== 'password123') {
+      if (!enteredPassword || enteredPassword !== 'password123') {
         setShopLoginError('Invalid Main Branch password. Default password is password123');
         showToast('❌ Invalid Main Branch password.', 'error');
         return;
       }
+      markBranchAuthenticated('main-branch');
       setIsShopLoginModalOpen(false);
       setShopLoginError('');
       setShopLoginForm({ loginId: '', password: '' });
@@ -600,14 +654,14 @@ export const AdminPage = () => {
       return;
     }
 
-    if (typeof loginIdOrShop === 'string' && enteredPassword !== undefined) {
-      const expectedPassword = targetShop.password || 'password123';
-      if (enteredPassword !== expectedPassword) {
-        setShopLoginError(`Invalid password for ${targetShop.loginId || targetShop.shortName}. Default: password123`);
-        showToast('❌ Invalid branch password.', 'error');
-        return;
-      }
+    const expectedPassword = targetShop.password || 'password123';
+    if (!enteredPassword || enteredPassword !== expectedPassword) {
+      setShopLoginError(`Invalid password for ${targetShop.loginId || targetShop.shortName}. Default: password123`);
+      showToast('❌ Invalid branch password.', 'error');
+      return;
     }
+
+    markBranchAuthenticated(targetShop.id);
 
     setCurrentShop(targetShop);
     try {
@@ -2627,16 +2681,7 @@ export const AdminPage = () => {
                 <div className="pl-4 pr-1 py-1 space-y-1">
                   <button
                     type="button"
-                    onClick={() => {
-                      try {
-                        if (window.history && window.history.pushState) {
-                          window.history.pushState(null, '', '/main-branch');
-                        }
-                      } catch {}
-                      setActiveTab('main-branch');
-                      setSidebarOpen(false);
-                      showToast('⭐ Opened Main Branch (Central Kitchen Hub)', 'success');
-                    }}
+                    onClick={() => openBranchWithAuth('main-branch', 'mainbranch')}
                     className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-black transition-all text-left cursor-pointer border ${
                       activeTab === 'main-branch'
                         ? 'bg-amber-400/20 text-[#F5A623] border-[#F5A623]/60 shadow-xs'
@@ -2661,18 +2706,7 @@ export const AdminPage = () => {
                       <button
                         key={shop.id}
                         type="button"
-                        onClick={() => {
-                          setCurrentShop(shop);
-                          try {
-                            localStorage.setItem('sumadhura_active_shop_id', shop.id);
-                            if (window.history && window.history.pushState) {
-                              window.history.pushState(null, '', `/branch${branchNum}`);
-                            }
-                          } catch {}
-                          setActiveTab('shop-store-details');
-                          setSidebarOpen(false);
-                          showToast(`🏪 Opened ${shop.shortName} (/branch${branchNum})`, 'success');
-                        }}
+                        onClick={() => openBranchWithAuth(shop, shop.loginId || `branch${branchNum}`)}
                         className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold transition-all text-left cursor-pointer border ${
                           isBranchActive
                             ? 'bg-white/15 text-[#F5A623] border-[#F5A623]/40 shadow-xs'
@@ -9602,7 +9636,10 @@ export const AdminPage = () => {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <button
                   type="button"
-                  onClick={() => handleShopLogin('main-branch')}
+                  onClick={() => {
+                    setShopLoginForm({ loginId: 'mainbranch', password: '' });
+                    setShopLoginError('');
+                  }}
                   className={`p-3 rounded-2xl border text-left transition-all cursor-pointer flex flex-col justify-between gap-2 ${
                     activeTab === 'main-branch'
                       ? 'border-[#F5A623] bg-amber-50 ring-2 ring-[#F5A623]/25 shadow-xs'
@@ -9630,7 +9667,10 @@ export const AdminPage = () => {
                     <button
                       key={shop.id}
                       type="button"
-                      onClick={() => handleShopLogin(shop)}
+                      onClick={() => {
+                        setShopLoginForm({ loginId: shop.loginId || `branch${bNum}`, password: '' });
+                        setShopLoginError('');
+                      }}
                       className={`p-3 rounded-2xl border text-left transition-all cursor-pointer flex flex-col justify-between gap-2 ${
                         currentShop?.id === shop.id
                           ? 'border-[#7D0A14] bg-[#FAF5EC] ring-2 ring-[#7D0A14]/20 shadow-xs'
