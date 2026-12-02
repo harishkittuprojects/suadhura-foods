@@ -1652,31 +1652,6 @@ export const CentralKitchen = ({ shopsList = [], orders = [], inventoryList = []
                                 </div>
                               </div>
                             </div>
-                            <div className="flex items-center gap-2 shrink-0">
-                              <span
-                                className={`text-[9px] font-black uppercase ${
-                                  isBranchOn ? 'text-emerald-700' : 'text-slate-400'
-                                }`}
-                              >
-                                {isBranchOn ? 'ON' : 'OFF'}
-                              </span>
-                              <button
-                                type="button"
-                                role="switch"
-                                aria-checked={isBranchOn}
-                                onClick={() => handleToggleBranchFoodStatus(item.id, shop.id)}
-                                className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                                  isBranchOn ? 'bg-emerald-500' : 'bg-slate-300'
-                                }`}
-                                title={isBranchOn ? 'Click to turn OFF for this branch' : 'Click to turn ON for this branch'}
-                              >
-                                <span
-                                  className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out ${
-                                    isBranchOn ? 'translate-x-4' : 'translate-x-0'
-                                  }`}
-                                />
-                              </button>
-                            </div>
                           </div>
                         );
                       })}
