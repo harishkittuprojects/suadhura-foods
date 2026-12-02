@@ -251,7 +251,10 @@ export const AdminPage = () => {
     try {
       const p = window.location.pathname.toLowerCase();
       const h = window.location.hash.toLowerCase();
-      if (p.includes('/branch') || h.includes('branch')) {
+      if (p.includes('central-kitchen') || h.includes('central-kitchen') || p.includes('main-branch') || h.includes('main-branch')) {
+        return 'central-kitchen';
+      }
+      if (/\/branch\d*/i.test(p) || /#branch\d*/i.test(h)) {
         return 'shop-store-details';
       }
       if (p.includes('/pos') || h.includes('pos')) {
@@ -394,13 +397,18 @@ export const AdminPage = () => {
         ) {
           window.history.pushState(null, '', expectedPath);
         }
+      } else if (activeTab === 'central-kitchen') {
+        if (!window.location.pathname.includes('/main-branch') && !window.location.pathname.includes('/central-kitchen')) {
+          window.history.pushState(null, '', '/main-branch');
+        }
       } else if (activeTab === 'erp-suite') {
         if (!window.location.pathname.includes('/erp') && !window.location.hash.includes('erp')) {
           window.history.pushState(null, '', '/erp');
         }
       } else {
         if (
-          window.location.pathname.includes('/branch') || window.location.hash.includes('branch') ||
+          /\/branch\d*/i.test(window.location.pathname) || /#branch\d*/i.test(window.location.hash) ||
+          window.location.pathname.includes('/main-branch') ||
           window.location.pathname.includes('/erp') || window.location.hash.includes('erp')
         ) {
           window.history.pushState(null, '', '/admin');
@@ -414,7 +422,9 @@ export const AdminPage = () => {
     const handleUrlSync = () => {
       try {
         const decoded = decodeURIComponent(window.location.pathname + window.location.hash).toLowerCase();
-        if (decoded.includes('branch')) {
+        if (decoded.includes('main-branch') || decoded.includes('central-kitchen')) {
+          setActiveTab('central-kitchen');
+        } else if (/(\/|#)branch\d*/i.test(decoded)) {
           setActiveTab('shop-store-details');
           const match = decoded.match(/branch[\/\s-]?(\d+)/i);
           if (match && match[1]) {
