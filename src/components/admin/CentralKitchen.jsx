@@ -798,6 +798,20 @@ export const CentralKitchen = ({ shopsList = [], orders = [], inventoryList = []
 
     setTransfers([created, ...transfers]);
 
+    // Update Branch Stocks in Central Kitchen Prepared Food Inventory
+    if (kitchenFoodInventory.length > 0) {
+      const updatedFoodInv = kitchenFoodInventory.map((fi) => {
+        if (fi.name.toLowerCase().trim() !== created.itemName.toLowerCase().trim()) return fi;
+        const currentStocks = { ...(fi.branchStocks || {}) };
+        const fromCurrent = Number(currentStocks[created.fromBranchId] ?? 0);
+        const toCurrent = Number(currentStocks[created.toBranchId] ?? 0);
+        currentStocks[created.fromBranchId] = Math.max(0, fromCurrent - created.qty);
+        currentStocks[created.toBranchId] = toCurrent + created.qty;
+        return { ...fi, branchStocks: currentStocks };
+      });
+      persistKitchenInventory(updatedFoodInv);
+    }
+
     // Auto-log 3rd-party delivery charge (Rapido / Porter / Dunzo) into Purchase Management
     if (created.deliveryPartner !== 'Sumadhura Own Vehicle' && created.deliveryCost > 0) {
       try {
@@ -824,13 +838,12 @@ export const CentralKitchen = ({ shopsList = [], orders = [], inventoryList = []
     }
 
     setIsTransferModalOpen(false);
-    setActiveSubTab('transfers');
     setTransferForm({
       ...transferForm,
       itemName: '',
-      qty: '10'
+      qty: '5'
     });
-    showToast?.(`⇄ Dispatched via ${created.deliveryPartner} (${created.qty} ${created.unit}) & logged to Purchase Management!`);
+    showToast?.(`⇄ Sent ${created.qty} ${created.unit} of ${created.itemName} (${created.fromBranchName} ➔ ${created.toBranchName}) via ${created.deliveryPartner}!`);
   };
 
   const handleTransferStatus = (trfId, nextStatus) => {
@@ -1656,6 +1669,96 @@ export const CentralKitchen = ({ shopsList = [], orders = [], inventoryList = []
                 </div>
               ))}
           </div>
+
+          {/* 3. Active Branch-to-Branch Food Transfers (Shown directly on same view) */}
+          {filteredTransfers.length > 0 && (
+            <div className="bg-white rounded-3xl border border-[#EDE1D1] p-5 shadow-xs space-y-3">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="text-base font-black text-slate-900">
+                    Branch-to-Branch Food Transfers ({filteredTransfers.length})
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    Live surplus food transfers between branches (updates branch stock automatically)
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsTransferModalOpen(true)}
+                  className="px-3.5 py-2 rounded-xl bg-[#7D0A14] hover:bg-[#60060E] text-white text-xs font-black flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5 text-amber-300" />
+                  <span>New Transfer</span>
+                </button>
+              </div>
+
+              <div className="space-y-2.5">
+                {filteredTransfers.map((trf) => {
+                  const trfImg = trf.image || getDefaultFoodImage(trf.itemName, trf.category || 'Main Course');
+                  return (
+                    <div
+                      key={trf.id}
+                      className="p-3.5 rounded-2xl border border-[#EDE1D1] bg-[#FAF5EC]/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                    >
+                      <div className="flex items-center gap-3">
+                        <img
+                          src={trfImg}
+                          alt={trf.itemName}
+                          className="w-11 h-11 rounded-xl object-cover border border-[#EDE1D1] shrink-0"
+                        />
+                        <div className="space-y-0.5">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="font-mono text-[10px] font-black text-[#7D0A14] bg-rose-50 px-2 py-0.5 rounded-md border border-rose-200">
+                              {trf.id}
+                            </span>
+                            <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-[10px] font-black">
+                              {trf.fromBranchName} ➔ {trf.toBranchName}
+                            </span>
+                            <span className="text-[10px] font-bold text-slate-500">
+                              {trf.deliveryPartner || 'Rapido Parcel'} {trf.deliveryCost > 0 ? `(₹${trf.deliveryCost})` : '(Own Fleet)'}
+                            </span>
+                          </div>
+                          <div className="text-xs sm:text-sm font-black text-slate-900">
+                            {trf.itemName} — <span className="text-[#7D0A14]">{trf.qty} {trf.unit}</span>
+                          </div>
+                          <div className="text-[11px] text-slate-500">
+                            {trf.driver} • ETA: {trf.eta} • {trf.createdAt}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2 shrink-0">
+                        <select
+                          value={trf.status}
+                          onChange={(e) => handleTransferStatus(trf.id, e.target.value)}
+                          className={`px-3 py-1.5 rounded-xl text-xs font-black border cursor-pointer ${
+                            trf.status === 'Received at Branch'
+                              ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                              : 'bg-amber-50 text-amber-800 border-amber-200'
+                          }`}
+                        >
+                          <option>Requested</option>
+                          <option>In Transit</option>
+                          <option>Received at Branch</option>
+                        </select>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setTransfers(transfers.filter((t) => t.id !== trf.id));
+                            showToast?.('Transfer record removed', 'info');
+                          }}
+                          className="p-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 cursor-pointer"
+                          title="Delete Transfer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -2042,6 +2145,34 @@ export const CentralKitchen = ({ shopsList = [], orders = [], inventoryList = []
                 </div>
               </div>
 
+              {kitchenFoodInventory.length > 0 && (
+                <div>
+                  <span className="text-[10px] font-bold text-slate-500 block mb-1">
+                    Quick Pick from Central Kitchen Food List:
+                  </span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {kitchenFoodInventory.slice(0, 6).map((fi) => (
+                      <button
+                        key={fi.id}
+                        type="button"
+                        onClick={() =>
+                          setTransferForm({
+                            ...transferForm,
+                            itemName: fi.name,
+                            category: fi.category || 'Main Course',
+                            unit: fi.unit || 'kg',
+                            qty: transferForm.qty || '5'
+                          })
+                        }
+                        className="px-2.5 py-1 rounded-lg bg-[#FAF5EC] hover:bg-amber-100 border border-[#EDE1D1] text-[11px] font-bold text-[#7D0A14] cursor-pointer"
+                      >
+                        {fi.name}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               <div className="grid grid-cols-3 gap-3">
                 <div>
                   <label className="font-bold text-slate-700 block mb-1">Quantity *</label>
@@ -2084,7 +2215,27 @@ export const CentralKitchen = ({ shopsList = [], orders = [], inventoryList = []
                   <label className="font-bold text-slate-700 block mb-1">Delivery Service (3rd Party / Own)</label>
                   <select
                     value={transferForm.deliveryPartner}
-                    onChange={(e) => setTransferForm({ ...transferForm, deliveryPartner: e.target.value })}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      const autoCost =
+                        val === 'Sumadhura Own Vehicle'
+                          ? '0'
+                          : val === 'Porter'
+                          ? '220'
+                          : val === 'Dunzo / Borzo'
+                          ? '150'
+                          : '120';
+                      const autoDriver =
+                        val === 'Sumadhura Own Vehicle'
+                          ? 'Sumadhura Own Van #01'
+                          : `${val} Rider`;
+                      setTransferForm({
+                        ...transferForm,
+                        deliveryPartner: val,
+                        deliveryCost: autoCost,
+                        driver: autoDriver
+                      });
+                    }}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 font-bold bg-[#FAF5EC]"
                   >
                     <option value="Rapido Parcel">🛵 Rapido Parcel</option>
