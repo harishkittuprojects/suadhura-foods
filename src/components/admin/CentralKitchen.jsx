@@ -402,6 +402,25 @@ export const CentralKitchen = ({ isMainBranch = false, shopsList = [], orders = 
     showToast?.(`✅ Added "${newItem.name}" to Central Kitchen Inventory & synced to all ${shopsList.length} branches!`);
   };
 
+  const handleSetKitchenDeliveryStatus = (itemId, status) => {
+    const updated = kitchenFoodInventory.map((item) => {
+      if (item.id !== itemId) return item;
+      const nextMap = { ...(item.branchDeliveryStatus || {}) };
+      const targetBranches =
+        selectedBranchId === 'all' ? shopsList : shopsList.filter((s) => s.id === selectedBranchId);
+      targetBranches.forEach((s) => {
+        nextMap[s.id] = status;
+      });
+      return { ...item, branchDeliveryStatus: nextMap };
+    });
+    persistKitchenInventory(updated);
+    showToast?.(
+      `Marked as ${status === 'reached' ? 'Reached' : 'Not Reached'} for ${
+        selectedBranchId === 'all' ? 'All Branches' : 'Selected Branch'
+      }`
+    );
+  };
+
   const handleAdjustKitchenFoodQty = (id, delta) => {
     const updated = kitchenFoodInventory.map((item) => {
       if (item.id !== id) return item;
@@ -1546,6 +1565,7 @@ export const CentralKitchen = ({ isMainBranch = false, shopsList = [], orders = 
                       <th className="py-2.5 px-3">Category</th>
                       <th className="py-2.5 px-3">Central Kitchen Stock</th>
                       <th className="py-2.5 px-3">Synced Branches</th>
+                      <th className="py-2.5 px-3 text-center">Delivery</th>
                       <th className="py-2.5 px-3 text-right">Actions</th>
                     </tr>
                   </thead>
@@ -1597,6 +1617,43 @@ export const CentralKitchen = ({ isMainBranch = false, shopsList = [], orders = 
                           <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-black">
                             ✓ Shown in All {shopsList.length} Branches
                           </span>
+                        </td>
+                        <td className="py-2.5 px-3 text-center">
+                          {(() => {
+                            const targetBranches =
+                              selectedBranchId === 'all'
+                                ? shopsList
+                                : shopsList.filter((s) => s.id === selectedBranchId);
+                            const allReached =
+                              targetBranches.length > 0 &&
+                              targetBranches.every((s) => item.branchDeliveryStatus?.[s.id] === 'reached');
+                            return (
+                              <div className="inline-flex items-center gap-1 rounded-xl bg-[#FAF5EC] p-1 border border-[#EDE1D1]">
+                                <button
+                                  type="button"
+                                  onClick={() => handleSetKitchenDeliveryStatus(item.id, 'reached')}
+                                  className={`px-2 py-1 rounded-lg text-[10px] font-black cursor-pointer transition-all ${
+                                    allReached
+                                      ? 'bg-emerald-600 text-white shadow-2xs'
+                                      : 'text-slate-600 hover:bg-white'
+                                  }`}
+                                >
+                                  Reached
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleSetKitchenDeliveryStatus(item.id, 'not_reached')}
+                                  className={`px-2 py-1 rounded-lg text-[10px] font-black cursor-pointer transition-all ${
+                                    !allReached
+                                      ? 'bg-amber-500 text-white shadow-2xs'
+                                      : 'text-slate-600 hover:bg-white'
+                                  }`}
+                                >
+                                  Not Reached
+                                </button>
+                              </div>
+                            );
+                          })()}
                         </td>
                         <td className="py-2.5 px-3 text-right">
                           <button
