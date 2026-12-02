@@ -381,6 +381,21 @@ export const CentralKitchen = ({ shopsList = [], orders = [], inventoryList = []
     showToast?.('Removed food item from Central Kitchen inventory', 'info');
   };
 
+  const handleToggleBranchFoodStatus = (itemId, branchId) => {
+    const updated = kitchenFoodInventory.map((item) => {
+      if (item.id !== itemId) return item;
+      const currentStatus = item.branchStatus?.[branchId] !== false; // default ON
+      return {
+        ...item,
+        branchStatus: {
+          ...(item.branchStatus || {}),
+          [branchId]: !currentStatus
+        }
+      };
+    });
+    persistKitchenInventory(updated);
+  };
+
   // =========================================================================
   // AUTOMATED ENTRY ENGINE (Orders + Low Stock + Branch Surplus Balancing)
   // =========================================================================
@@ -1637,11 +1652,16 @@ export const CentralKitchen = ({ shopsList = [], orders = [], inventoryList = []
                     <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
                       {kitchenFoodInventory.map((item) => {
                         const branchAllocated = item.branchStocks?.[shop.id] ?? 0;
+                        const isBranchOn = item.branchStatus?.[shop.id] !== false;
                         const imgUrl = item.image || getDefaultFoodImage(item.name, item.category);
                         return (
                           <div
                             key={item.id}
-                            className="p-2.5 rounded-xl bg-[#FAF5EC]/60 border border-[#EDE1D1] flex items-center justify-between gap-2.5 text-xs"
+                            className={`p-2.5 rounded-xl border flex items-center justify-between gap-2.5 text-xs transition-all ${
+                              isBranchOn
+                                ? 'bg-[#FAF5EC]/60 border-[#EDE1D1]'
+                                : 'bg-slate-50 border-slate-200 opacity-65'
+                            }`}
                           >
                             <div className="flex items-center gap-2.5 min-w-0">
                               <img
@@ -1651,16 +1671,35 @@ export const CentralKitchen = ({ shopsList = [], orders = [], inventoryList = []
                               />
                               <div className="min-w-0">
                                 <div className="font-bold text-slate-900 truncate">{item.name}</div>
-                                <div className="text-[10px] text-slate-500">{item.category}</div>
+                                <div className="text-[10px] text-slate-500">
+                                  {branchAllocated} {item.unit} • {item.category}
+                                </div>
                               </div>
                             </div>
-                            <div className="text-right shrink-0">
-                              <div className="font-black text-[#7D0A14]">
-                                {branchAllocated} {item.unit}
-                              </div>
-                              <div className="text-[9px] text-emerald-700 font-bold">
-                                Kitchen Pool: {item.qty} {item.unit}
-                              </div>
+                            <div className="flex items-center gap-2 shrink-0">
+                              <span
+                                className={`text-[9px] font-black uppercase ${
+                                  isBranchOn ? 'text-emerald-700' : 'text-slate-400'
+                                }`}
+                              >
+                                {isBranchOn ? 'ON' : 'OFF'}
+                              </span>
+                              <button
+                                type="button"
+                                role="switch"
+                                aria-checked={isBranchOn}
+                                onClick={() => handleToggleBranchFoodStatus(item.id, shop.id)}
+                                className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
+                                  isBranchOn ? 'bg-emerald-500' : 'bg-slate-300'
+                                }`}
+                                title={isBranchOn ? 'Click to turn OFF for this branch' : 'Click to turn ON for this branch'}
+                              >
+                                <span
+                                  className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out ${
+                                    isBranchOn ? 'translate-x-4' : 'translate-x-0'
+                                  }`}
+                                />
+                              </button>
                             </div>
                           </div>
                         );
