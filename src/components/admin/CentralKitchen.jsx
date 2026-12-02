@@ -256,6 +256,7 @@ export const CentralKitchen = ({ shopsList = [], orders = [], inventoryList = []
   const [isNewBatchOpen, setIsNewBatchOpen] = useState(false);
   const [allocateBatch, setAllocateBatch] = useState(null);
   const [isTransferModalOpen, setIsTransferModalOpen] = useState(false);
+  const [isCustomTransferItem, setIsCustomTransferItem] = useState(false);
   const [isNewIndentOpen, setIsNewIndentOpen] = useState(false);
 
   // All items in shopsList are retail branches; Central Kitchen is the separate Main Hub
@@ -2110,7 +2111,18 @@ export const CentralKitchen = ({ shopsList = [], orders = [], inventoryList = []
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="sm:col-span-2">
-                  <label className="font-bold text-slate-700 block mb-1">Food / Curry Item *</label>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="font-bold text-slate-700">Food / Curry Item *</label>
+                    {kitchenFoodInventory.length > 0 && isCustomTransferItem && (
+                      <button
+                        type="button"
+                        onClick={() => setIsCustomTransferItem(false)}
+                        className="text-[11px] font-bold text-[#7D0A14] hover:underline cursor-pointer"
+                      >
+                        ← Choose from list
+                      </button>
+                    )}
+                  </div>
                   <div className="flex items-center gap-2">
                     <img
                       src={getDefaultFoodImage(transferForm.itemName, transferForm.category || 'Main Course')}
@@ -2118,14 +2130,49 @@ export const CentralKitchen = ({ shopsList = [], orders = [], inventoryList = []
                       className="w-10 h-10 rounded-xl object-cover border border-[#EDE1D1] shrink-0 bg-white shadow-2xs"
                       title="Auto-selected food image"
                     />
-                    <input
-                      type="text"
-                      required
-                      value={transferForm.itemName}
-                      onChange={(e) => setTransferForm({ ...transferForm, itemName: e.target.value })}
-                      placeholder="e.g. Chicken Curry Pot, Hyderabadi Biryani"
-                      className="w-full px-3.5 py-2 rounded-xl border border-slate-200 font-semibold bg-[#FAF5EC]"
-                    />
+                    {kitchenFoodInventory.length > 0 && !isCustomTransferItem ? (
+                      <select
+                        required
+                        value={transferForm.itemName}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          if (val === '__custom__') {
+                            setIsCustomTransferItem(true);
+                            setTransferForm({ ...transferForm, itemName: '' });
+                            return;
+                          }
+                          const matched = kitchenFoodInventory.find((fi) => fi.name === val);
+                          setTransferForm({
+                            ...transferForm,
+                            itemName: val,
+                            category: matched?.category || transferForm.category || 'Main Course',
+                            unit: matched?.unit || transferForm.unit || 'kg',
+                            qty: transferForm.qty || '5'
+                          });
+                        }}
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 font-bold bg-[#FAF5EC] text-slate-900 cursor-pointer"
+                      >
+                        <option value="">-- Select Food Item --</option>
+                        {kitchenFoodInventory.map((fi) => {
+                          const avail = fi.branchStocks?.[transferForm.fromBranchId] ?? 0;
+                          return (
+                            <option key={fi.id} value={fi.name}>
+                              {fi.name} ({avail} {fi.unit} at source branch)
+                            </option>
+                          );
+                        })}
+                        <option value="__custom__">+ Type Custom Food Item...</option>
+                      </select>
+                    ) : (
+                      <input
+                        type="text"
+                        required
+                        value={transferForm.itemName}
+                        onChange={(e) => setTransferForm({ ...transferForm, itemName: e.target.value })}
+                        placeholder="e.g. Chicken Curry Pot, Hyderabadi Biryani"
+                        className="w-full px-3.5 py-2 rounded-xl border border-slate-200 font-semibold bg-[#FAF5EC]"
+                      />
+                    )}
                   </div>
                 </div>
                 <div>
@@ -2133,7 +2180,7 @@ export const CentralKitchen = ({ shopsList = [], orders = [], inventoryList = []
                   <select
                     value={transferForm.category || 'Main Course'}
                     onChange={(e) => setTransferForm({ ...transferForm, category: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 font-semibold bg-[#FAF5EC]"
+                    className="w-full px-3 py-2.5 rounded-xl border border-slate-200 font-semibold bg-[#FAF5EC]"
                   >
                     <option>Main Course</option>
                     <option>Biryani &amp; Pulao</option>
@@ -2144,34 +2191,6 @@ export const CentralKitchen = ({ shopsList = [], orders = [], inventoryList = []
                   </select>
                 </div>
               </div>
-
-              {kitchenFoodInventory.length > 0 && (
-                <div>
-                  <span className="text-[10px] font-bold text-slate-500 block mb-1">
-                    Quick Pick from Central Kitchen Food List:
-                  </span>
-                  <div className="flex flex-wrap gap-1.5">
-                    {kitchenFoodInventory.slice(0, 6).map((fi) => (
-                      <button
-                        key={fi.id}
-                        type="button"
-                        onClick={() =>
-                          setTransferForm({
-                            ...transferForm,
-                            itemName: fi.name,
-                            category: fi.category || 'Main Course',
-                            unit: fi.unit || 'kg',
-                            qty: transferForm.qty || '5'
-                          })
-                        }
-                        className="px-2.5 py-1 rounded-lg bg-[#FAF5EC] hover:bg-amber-100 border border-[#EDE1D1] text-[11px] font-bold text-[#7D0A14] cursor-pointer"
-                      >
-                        {fi.name}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
 
               <div className="grid grid-cols-3 gap-3">
                 <div>
