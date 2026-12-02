@@ -1735,6 +1735,11 @@ export const CentralKitchen = ({ shopsList = [], orders = [], inventoryList = []
                             <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-[10px] font-black">
                               {trf.fromBranchName} ➔ {trf.toBranchName}
                             </span>
+                            {(trf.requestedByBranch || trf.status === 'Requested') && (
+                              <span className="px-2 py-0.5 rounded-full bg-blue-50 text-blue-800 border border-blue-200 text-[10px] font-black">
+                                Requested by {trf.requestedByBranchName || trf.toBranchName} ➔ From {trf.fromBranchName}
+                              </span>
+                            )}
                             <span className="text-[10px] font-bold text-slate-500">
                               {trf.deliveryPartner || 'Rapido Parcel'} {trf.deliveryCost > 0 ? `(₹${trf.deliveryCost})` : '(Own Fleet)'}
                             </span>

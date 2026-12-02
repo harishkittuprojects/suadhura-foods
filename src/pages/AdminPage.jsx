@@ -3205,6 +3205,7 @@ export const AdminPage = () => {
                     {/* Central Kitchen Prepared Food Inventory & Transfers for this Branch */}
                     <BranchFoodRequestsPanel
                       currentShop={currentShop}
+                      shopsList={shopsList}
                       ckPreparedInventory={ckPreparedInventory}
                       setCkPreparedInventory={setCkPreparedInventory}
                       showToast={showToast}
@@ -3272,6 +3273,7 @@ export const AdminPage = () => {
                     {/* Central Kitchen Prepared Food Inventory & Transfers for this Branch */}
                     <BranchFoodRequestsPanel
                       currentShop={currentShop}
+                      shopsList={shopsList}
                       ckPreparedInventory={ckPreparedInventory}
                       setCkPreparedInventory={setCkPreparedInventory}
                       showToast={showToast}

@@ -28,13 +28,25 @@ const broadcastSync = (type, eventName, detail) => {
 
 export const BranchFoodRequestsPanel = ({
   currentShop,
+  shopsList = [],
   ckPreparedInventory,
   setCkPreparedInventory,
   showToast,
 }) => {
   const [requestQtys, setRequestQtys] = useState({});
+  const [requestTargets, setRequestTargets] = useState({});
 
   if (!currentShop || ckPreparedInventory.length === 0) return null;
+
+  const otherBranches = shopsList.filter((s) => s.id !== currentShop.id);
+  const requestTargetOptions = [
+    ...otherBranches.map((s) => ({
+      id: s.id,
+      name: s.shortName || s.name,
+    })),
+    { id: 'central-kitchen', name: 'Main Branch (Central Kitchen)' },
+  ];
+  const defaultTargetId = requestTargetOptions[0]?.id || 'central-kitchen';
 
   const persistTransfers = (updated) => {
     try {
@@ -91,8 +103,12 @@ export const BranchFoodRequestsPanel = ({
     );
   };
 
-  const handleRequestFromMain = (ckItem) => {
+  const handleRequestFromBranch = (ckItem) => {
     const qty = Math.max(1, Number(requestQtys[ckItem.id] ?? 5) || 5);
+    const targetId = requestTargets[ckItem.id] || defaultTargetId;
+    const targetBranch =
+      requestTargetOptions.find((b) => b.id === targetId) || requestTargetOptions[0];
+    const requesterName = currentShop.shortName || currentShop.name;
     const nowTime = new Date().toLocaleTimeString('en-IN', {
       hour: '2-digit',
       minute: '2-digit',
@@ -100,18 +116,20 @@ export const BranchFoodRequestsPanel = ({
 
     const newReq = {
       id: `REQ-${Date.now().toString().slice(-4)}`,
-      fromBranchId: 'central-kitchen',
-      fromBranchName: 'Main Branch (Central Kitchen)',
+      fromBranchId: targetBranch.id,
+      fromBranchName: targetBranch.name,
       toBranchId: currentShop.id,
-      toBranchName: currentShop.shortName || currentShop.name,
+      toBranchName: requesterName,
+      requestedByBranchId: currentShop.id,
+      requestedByBranchName: requesterName,
       itemName: ckItem.name,
       category: ckItem.category || 'Main Course',
       qty,
       unit: ckItem.unit || 'kg',
-      deliveryPartner: 'Central Kitchen Dispatch',
+      deliveryPartner: 'Branch-to-Branch Transfer',
       deliveryCost: 0,
-      driver: 'Awaiting Main Branch Rider',
-      reason: 'Branch food stock request',
+      driver: `Requested by ${requesterName}`,
+      reason: `Requested by ${requesterName} from ${targetBranch.name}`,
       eta: '20 mins',
       createdAt: nowTime,
       requestedByBranch: true,
@@ -121,7 +139,7 @@ export const BranchFoodRequestsPanel = ({
     const currentList = loadTransfers();
     persistTransfers([newReq, ...currentList]);
     showToast?.(
-      `Requested ${qty} ${ckItem.unit || 'kg'} of ${ckItem.name} from Main Branch`
+      `Requested ${qty} ${ckItem.unit || 'kg'} of ${ckItem.name} from ${targetBranch.name} (shown in Main Branch)`
     );
   };
 
@@ -147,7 +165,7 @@ export const BranchFoodRequestsPanel = ({
                   <th className="p-3">Central Kitchen Pool</th>
                   <th className="p-3 text-center">Status (ON/OFF)</th>
                   <th className="p-3 text-center">Delivery</th>
-                  <th className="p-3 rounded-r-xl text-right">Request from Main</th>
+                  <th className="p-3 rounded-r-xl text-right">Branch-to-Branch Request</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 font-medium">
@@ -233,7 +251,24 @@ export const BranchFoodRequestsPanel = ({
                         </div>
                       </td>
                       <td className="p-3 text-right">
-                        <div className="inline-flex items-center gap-1.5 justify-end">
+                        <div className="inline-flex flex-wrap items-center gap-1.5 justify-end">
+                          <select
+                            value={requestTargets[ckItem.id] || defaultTargetId}
+                            onChange={(e) =>
+                              setRequestTargets((prev) => ({
+                                ...prev,
+                                [ckItem.id]: e.target.value,
+                              }))
+                            }
+                            className="max-w-[140px] px-2 py-1 rounded-lg border border-[#EDE1D1] bg-white text-[11px] font-bold text-slate-800 cursor-pointer"
+                            aria-label={`Request ${ckItem.name} from branch`}
+                          >
+                            {requestTargetOptions.map((opt) => (
+                              <option key={opt.id} value={opt.id}>
+                                From: {opt.name}
+                              </option>
+                            ))}
+                          </select>
                           <input
                             type="number"
                             min="1"
@@ -244,12 +279,12 @@ export const BranchFoodRequestsPanel = ({
                                 [ckItem.id]: e.target.value,
                               }))
                             }
-                            className="w-14 px-2 py-1 rounded-lg border border-[#EDE1D1] bg-white text-center text-xs font-bold text-slate-800"
+                            className="w-12 px-1.5 py-1 rounded-lg border border-[#EDE1D1] bg-white text-center text-xs font-bold text-slate-800"
                             aria-label={`Request quantity for ${ckItem.name}`}
                           />
                           <button
                             type="button"
-                            onClick={() => handleRequestFromMain(ckItem)}
+                            onClick={() => handleRequestFromBranch(ckItem)}
                             className="px-2.5 py-1.5 rounded-lg bg-[#7D0A14] hover:bg-[#60060E] text-white text-[11px] font-black inline-flex items-center gap-1 cursor-pointer transition-all active:scale-95"
                           >
                             <Send className="w-3 h-3" />
