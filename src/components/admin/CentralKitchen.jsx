@@ -1430,8 +1430,7 @@ export const CentralKitchen = ({ isMainBranch = false, shopsList = [], orders = 
       {/* ============================================================= */}
       {activeSubTab === 'inventory' && (
         <div className="space-y-5">
-          {/* 1. Central Kitchen Prepared Food Entry Form (Main Branch Only) */}
-          {isMainBranch && (
+          {/* 1. Central Kitchen Prepared Food Entry Form */}
           <div className="bg-white rounded-3xl border border-[#EDE1D1] p-5 shadow-xs space-y-4">
             <div>
               <div className="flex items-center gap-2">
@@ -1617,7 +1616,6 @@ export const CentralKitchen = ({ isMainBranch = false, shopsList = [], orders = 
               </div>
             )}
           </div>
-          )}
 
           {/* 3. Active Branch-to-Branch Food Transfers (Shown directly on same view) */}
           {filteredTransfers.length > 0 && (
