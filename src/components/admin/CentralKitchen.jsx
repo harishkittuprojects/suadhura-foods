@@ -402,25 +402,6 @@ export const CentralKitchen = ({ isMainBranch = false, shopsList = [], orders = 
     showToast?.(`✅ Added "${newItem.name}" to Central Kitchen Inventory & synced to all ${shopsList.length} branches!`);
   };
 
-  const handleSetKitchenDeliveryStatus = (itemId, status) => {
-    const updated = kitchenFoodInventory.map((item) => {
-      if (item.id !== itemId) return item;
-      const nextMap = { ...(item.branchDeliveryStatus || {}) };
-      const targetBranches =
-        selectedBranchId === 'all' ? shopsList : shopsList.filter((s) => s.id === selectedBranchId);
-      targetBranches.forEach((s) => {
-        nextMap[s.id] = status;
-      });
-      return { ...item, branchDeliveryStatus: nextMap };
-    });
-    persistKitchenInventory(updated);
-    showToast?.(
-      `Marked as ${status === 'reached' ? 'Reached' : 'Not Reached'} for ${
-        selectedBranchId === 'all' ? 'All Branches' : 'Selected Branch'
-      }`
-    );
-  };
-
   const handleAdjustKitchenFoodQty = (id, delta) => {
     const updated = kitchenFoodInventory.map((item) => {
       if (item.id !== id) return item;
@@ -1547,11 +1528,15 @@ export const CentralKitchen = ({ isMainBranch = false, shopsList = [], orders = 
               </div>
             </form>
 
-            {/* Not Reached Items Alert (Reflected live from Branches) */}
+            {/* Not Reached Items Alert (Reflected live from Branches, Read-Only) */}
             {(() => {
+              const scopedBranches =
+                selectedBranchId === 'all'
+                  ? shopsList
+                  : shopsList.filter((s) => s.id === selectedBranchId);
               const notReachedList = [];
               kitchenFoodInventory.forEach((item) => {
-                shopsList.forEach((shop) => {
+                scopedBranches.forEach((shop) => {
                   if (item.branchDeliveryStatus?.[shop.id] === 'not_reached') {
                     notReachedList.push({
                       key: `${item.id}-${shop.id}`,
@@ -1661,33 +1646,39 @@ export const CentralKitchen = ({ isMainBranch = false, shopsList = [], orders = 
                               selectedBranchId === 'all'
                                 ? shopsList
                                 : shopsList.filter((s) => s.id === selectedBranchId);
-                            const allReached =
-                              targetBranches.length > 0 &&
-                              targetBranches.every((s) => item.branchDeliveryStatus?.[s.id] === 'reached');
+                            if (selectedBranchId !== 'all' && targetBranches[0]) {
+                              const status = item.branchDeliveryStatus?.[targetBranches[0].id];
+                              const isReached = status === 'reached';
+                              return (
+                                <span
+                                  className={`inline-block px-2.5 py-1 rounded-full text-[10px] font-black border ${
+                                    isReached
+                                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                      : 'bg-amber-50 text-amber-700 border-amber-200'
+                                  }`}
+                                >
+                                  {isReached ? '✓ Reached' : 'Not Reached'}
+                                </span>
+                              );
+                            }
                             return (
-                              <div className="inline-flex items-center gap-1 rounded-xl bg-[#FAF5EC] p-1 border border-[#EDE1D1]">
-                                <button
-                                  type="button"
-                                  onClick={() => handleSetKitchenDeliveryStatus(item.id, 'reached')}
-                                  className={`px-2 py-1 rounded-lg text-[10px] font-black cursor-pointer transition-all ${
-                                    allReached
-                                      ? 'bg-emerald-600 text-white shadow-2xs'
-                                      : 'text-slate-600 hover:bg-white'
-                                  }`}
-                                >
-                                  Reached
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => handleSetKitchenDeliveryStatus(item.id, 'not_reached')}
-                                  className={`px-2 py-1 rounded-lg text-[10px] font-black cursor-pointer transition-all ${
-                                    !allReached
-                                      ? 'bg-amber-500 text-white shadow-2xs'
-                                      : 'text-slate-600 hover:bg-white'
-                                  }`}
-                                >
-                                  Not Reached
-                                </button>
+                              <div className="flex flex-wrap items-center justify-center gap-1">
+                                {targetBranches.map((s, idx) => {
+                                  const isReached = item.branchDeliveryStatus?.[s.id] === 'reached';
+                                  return (
+                                    <span
+                                      key={s.id}
+                                      className={`px-2 py-0.5 rounded-full text-[9px] font-black border ${
+                                        isReached
+                                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                          : 'bg-amber-50 text-amber-700 border-amber-200'
+                                      }`}
+                                      title={`${s.shortName || s.name}: ${isReached ? 'Reached' : 'Not Reached'}`}
+                                    >
+                                      B{idx + 1}: {isReached ? 'Reached' : 'Not Reached'}
+                                    </span>
+                                  );
+                                })}
                               </div>
                             );
                           })()}
