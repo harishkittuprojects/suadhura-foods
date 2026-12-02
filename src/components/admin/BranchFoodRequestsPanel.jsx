@@ -77,28 +77,6 @@ export const BranchFoodRequestsPanel = ({
     broadcastSync('CK_TRANSFERS_UPDATED', 'sumadhura_ck_transfers_updated', updated);
   };
 
-  const handleToggleBranchStatus = (ckItem) => {
-    const isBranchOn = ckItem.branchStatus?.[currentShop.id] !== false;
-    const updated = ckPreparedInventory.map((it) =>
-      it.id === ckItem.id
-        ? {
-            ...it,
-            branchStatus: {
-              ...(it.branchStatus || {}),
-              [currentShop.id]: !isBranchOn,
-            },
-          }
-        : it
-    );
-    setCkPreparedInventory(updated);
-    try {
-      localStorage.setItem('sumadhura_ck_prepared_inventory', JSON.stringify(updated));
-    } catch {
-      // Ignore
-    }
-    broadcastSync('CK_INVENTORY_UPDATED', 'sumadhura_ck_inventory_updated', updated);
-  };
-
   const handleDeliveryStatusChange = (ckItem, status) => {
     const updated = ckPreparedInventory.map((it) =>
       it.id === ckItem.id
@@ -236,19 +214,17 @@ export const BranchFoodRequestsPanel = ({
                   <th className="p-3">Category</th>
                   <th className="p-3">Branch Allocation</th>
                   <th className="p-3">Central Kitchen Pool</th>
-                  <th className="p-3 text-center">Status (ON/OFF)</th>
                   <th className="p-3 text-center">Delivery</th>
                   <th className="p-3 rounded-r-xl text-right">Branch-to-Branch Request</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 font-medium">
                 {ckPreparedInventory.map((ckItem) => {
-                  const isBranchOn = ckItem.branchStatus?.[currentShop.id] !== false;
                   const deliveryStatus = ckItem.branchDeliveryStatus?.[currentShop.id] || 'not_reached';
                   return (
                     <tr
                       key={ckItem.id}
-                      className={`hover:bg-[#FAF5EC]/40 ${!isBranchOn ? 'opacity-60' : ''}`}
+                      className="hover:bg-[#FAF5EC]/40"
                     >
                       <td className="p-3 font-bold text-slate-900">
                         <div className="flex items-center gap-2.5">
@@ -270,32 +246,6 @@ export const BranchFoodRequestsPanel = ({
                       </td>
                       <td className="p-3 font-bold text-emerald-700">
                         {ckItem.qty} {ckItem.unit}
-                      </td>
-                      <td className="p-3 text-center">
-                        <div className="inline-flex items-center gap-1.5">
-                          <span
-                            className={`text-[10px] font-black uppercase ${
-                              isBranchOn ? 'text-emerald-700' : 'text-slate-400'
-                            }`}
-                          >
-                            {isBranchOn ? 'ON' : 'OFF'}
-                          </span>
-                          <button
-                            type="button"
-                            role="switch"
-                            aria-checked={isBranchOn}
-                            onClick={() => handleToggleBranchStatus(ckItem)}
-                            className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                              isBranchOn ? 'bg-emerald-500' : 'bg-slate-300'
-                            }`}
-                          >
-                            <span
-                              className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out ${
-                                isBranchOn ? 'translate-x-4' : 'translate-x-0'
-                              }`}
-                            />
-                          </button>
-                        </div>
                       </td>
                       <td className="p-3 text-center">
                         <div className="inline-flex items-center gap-1 rounded-xl bg-[#FAF5EC] p-1 border border-[#EDE1D1]">
