@@ -186,7 +186,7 @@ const DEFAULT_TRANSFERS = [
 
 const BATCH_STATUSES = ['Planned', 'Cooking', 'Quality Checked', 'Ready for Allocation', 'Dispatched'];
 
-export const CentralKitchen = ({ shopsList = [], orders = [], inventoryList = [], showToast }) => {
+export const CentralKitchen = ({ isMainBranch = false, shopsList = [], orders = [], inventoryList = [], showToast }) => {
   const [isAutoEntryEnabled, setIsAutoEntryEnabled] = useState(() => {
     try {
       const saved = localStorage.getItem('sumadhura_ck_auto_entry');
@@ -1420,7 +1420,8 @@ export const CentralKitchen = ({ shopsList = [], orders = [], inventoryList = []
       {/* ============================================================= */}
       {activeSubTab === 'inventory' && (
         <div className="space-y-5">
-          {/* 1. Central Kitchen Prepared Food Entry Form */}
+          {/* 1. Central Kitchen Prepared Food Entry Form (Main Branch Only) */}
+          {isMainBranch && (
           <div className="bg-white rounded-3xl border border-[#EDE1D1] p-5 shadow-xs space-y-4">
             <div>
               <div className="flex items-center gap-2">
@@ -1606,6 +1607,7 @@ export const CentralKitchen = ({ shopsList = [], orders = [], inventoryList = []
               </div>
             )}
           </div>
+          )}
 
           {/* 2. Same Prepared Food Inventory Shown in All 3 Retail Branches */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">

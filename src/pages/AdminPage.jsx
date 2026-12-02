@@ -251,7 +251,10 @@ export const AdminPage = () => {
     try {
       const p = window.location.pathname.toLowerCase();
       const h = window.location.hash.toLowerCase();
-      if (p.includes('central-kitchen') || h.includes('central-kitchen') || p.includes('main-branch') || h.includes('main-branch')) {
+      if (p.includes('main-branch') || h.includes('main-branch')) {
+        return 'main-branch';
+      }
+      if (p.includes('central-kitchen') || h.includes('central-kitchen')) {
         return 'central-kitchen';
       }
       if (/\/branch\d*/i.test(p) || /#branch\d*/i.test(h)) {
@@ -266,7 +269,10 @@ export const AdminPage = () => {
       if (p.includes('catering-leads') || h.includes('catering-leads')) {
         return 'catering-leads';
       }
-      if (p.includes('central-kitchen') || h.includes('central-kitchen') || p.includes('main-branch') || h.includes('main-branch')) {
+      if (p.includes('main-branch') || h.includes('main-branch')) {
+        return 'main-branch';
+      }
+      if (p.includes('central-kitchen') || h.includes('central-kitchen')) {
         return 'central-kitchen';
       }
       if (p.includes('purchase') || h.includes('purchase')) {
@@ -397,9 +403,13 @@ export const AdminPage = () => {
         ) {
           window.history.pushState(null, '', expectedPath);
         }
-      } else if (activeTab === 'central-kitchen') {
-        if (!window.location.pathname.includes('/main-branch') && !window.location.pathname.includes('/central-kitchen')) {
+      } else if (activeTab === 'main-branch') {
+        if (!window.location.pathname.includes('/main-branch')) {
           window.history.pushState(null, '', '/main-branch');
+        }
+      } else if (activeTab === 'central-kitchen') {
+        if (!window.location.pathname.includes('/central-kitchen')) {
+          window.history.pushState(null, '', '/central-kitchen');
         }
       } else if (activeTab === 'erp-suite') {
         if (!window.location.pathname.includes('/erp') && !window.location.hash.includes('erp')) {
@@ -422,7 +432,9 @@ export const AdminPage = () => {
     const handleUrlSync = () => {
       try {
         const decoded = decodeURIComponent(window.location.pathname + window.location.hash).toLowerCase();
-        if (decoded.includes('main-branch') || decoded.includes('central-kitchen')) {
+        if (decoded.includes('main-branch')) {
+          setActiveTab('main-branch');
+        } else if (decoded.includes('central-kitchen')) {
           setActiveTab('central-kitchen');
         } else if (/(\/|#)branch\d*/i.test(decoded)) {
           setActiveTab('shop-store-details');
@@ -2429,6 +2441,8 @@ export const AdminPage = () => {
         return 'Wholesale Quotations';
       case 'catering-leads':
         return 'Catering & Banquets Desk';
+      case 'main-branch':
+        return 'Main Branch • Central Kitchen Hub';
       case 'central-kitchen':
         return 'Central Kitchen • Prep & Outlet Allocation';
       case 'purchases':
@@ -2585,12 +2599,12 @@ export const AdminPage = () => {
                           window.history.pushState(null, '', '/main-branch');
                         }
                       } catch {}
-                      setActiveTab('central-kitchen');
+                      setActiveTab('main-branch');
                       setSidebarOpen(false);
                       showToast('⭐ Opened Main Branch (Central Kitchen Hub)', 'success');
                     }}
                     className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-black transition-all text-left cursor-pointer border ${
-                      activeTab === 'central-kitchen'
+                      activeTab === 'main-branch'
                         ? 'bg-amber-400/20 text-[#F5A623] border-[#F5A623]/60 shadow-xs'
                         : 'bg-[#2C0307]/80 text-amber-200 border-amber-400/20 hover:bg-white/10 hover:text-white'
                     }`}
@@ -7240,8 +7254,9 @@ export const AdminPage = () => {
           {/* ========================================================= */}
           {/* CENTRAL KITCHEN: FOOD PREPARATION & OUTLET ALLOCATION     */}
           {/* ========================================================= */}
-          {activeTab === 'central-kitchen' && (
+          {(activeTab === 'central-kitchen' || activeTab === 'main-branch') && (
             <CentralKitchen
+              isMainBranch={activeTab === 'main-branch'}
               shopsList={shopsList}
               orders={orders}
               inventoryList={inventoryList}
