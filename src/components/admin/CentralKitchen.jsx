@@ -1664,6 +1664,7 @@ export const CentralKitchen = ({ shopsList = [], orders = [], inventoryList = []
                       {kitchenFoodInventory.map((item) => {
                         const branchAllocated = item.branchStocks?.[shop.id] ?? 0;
                         const isBranchOn = item.branchStatus?.[shop.id] !== false;
+                        const deliveryStatus = item.branchDeliveryStatus?.[shop.id];
                         const imgUrl = item.image || getDefaultFoodImage(item.name, item.category);
                         return (
                           <div
@@ -1687,6 +1688,17 @@ export const CentralKitchen = ({ shopsList = [], orders = [], inventoryList = []
                                 </div>
                               </div>
                             </div>
+                            {deliveryStatus && (
+                              <span
+                                className={`px-2 py-0.5 rounded-full text-[9px] font-black shrink-0 border ${
+                                  deliveryStatus === 'reached'
+                                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                    : 'bg-amber-50 text-amber-700 border-amber-200'
+                                }`}
+                              >
+                                {deliveryStatus === 'reached' ? 'Reached' : 'Not Reached'}
+                              </span>
+                            )}
                           </div>
                         );
                       })}

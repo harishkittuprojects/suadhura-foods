@@ -89,6 +89,30 @@ export const BranchFoodRequestsPanel = ({
     broadcastSync('CK_INVENTORY_UPDATED', 'sumadhura_ck_inventory_updated', updated);
   };
 
+  const handleDeliveryStatusChange = (ckItem, status) => {
+    const updated = ckPreparedInventory.map((it) =>
+      it.id === ckItem.id
+        ? {
+            ...it,
+            branchDeliveryStatus: {
+              ...(it.branchDeliveryStatus || {}),
+              [currentShop.id]: status,
+            },
+          }
+        : it
+    );
+    setCkPreparedInventory(updated);
+    try {
+      localStorage.setItem('sumadhura_ck_prepared_inventory', JSON.stringify(updated));
+    } catch {
+      // Ignore
+    }
+    broadcastSync('CK_INVENTORY_UPDATED', 'sumadhura_ck_inventory_updated', updated);
+    showToast?.(
+      `Marked "${ckItem.name}" as ${status === 'reached' ? 'Reached' : 'Not Reached'} at ${currentShop.shortName || currentShop.name}`
+    );
+  };
+
   const handleRequestFromMain = (ckItem) => {
     const qty = Math.max(1, Number(requestQtys[ckItem.id] ?? 5) || 5);
     const nowTime = new Date().toLocaleTimeString('en-IN', {
@@ -191,12 +215,14 @@ export const BranchFoodRequestsPanel = ({
                   <th className="p-3">Branch Allocation</th>
                   <th className="p-3">Central Kitchen Pool</th>
                   <th className="p-3 text-center">Status (ON/OFF)</th>
+                  <th className="p-3 text-center">Delivery</th>
                   <th className="p-3 rounded-r-xl text-right">Request from Main</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 font-medium">
                 {ckPreparedInventory.map((ckItem) => {
                   const isBranchOn = ckItem.branchStatus?.[currentShop.id] !== false;
+                  const deliveryStatus = ckItem.branchDeliveryStatus?.[currentShop.id] || 'not_reached';
                   return (
                     <tr
                       key={ckItem.id}
@@ -246,6 +272,32 @@ export const BranchFoodRequestsPanel = ({
                                 isBranchOn ? 'translate-x-4' : 'translate-x-0'
                               }`}
                             />
+                          </button>
+                        </div>
+                      </td>
+                      <td className="p-3 text-center">
+                        <div className="inline-flex items-center gap-1 rounded-xl bg-[#FAF5EC] p-1 border border-[#EDE1D1]">
+                          <button
+                            type="button"
+                            onClick={() => handleDeliveryStatusChange(ckItem, 'reached')}
+                            className={`px-2 py-1 rounded-lg text-[10px] font-black cursor-pointer transition-all ${
+                              deliveryStatus === 'reached'
+                                ? 'bg-emerald-600 text-white shadow-2xs'
+                                : 'text-slate-600 hover:bg-white'
+                            }`}
+                          >
+                            Reached
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeliveryStatusChange(ckItem, 'not_reached')}
+                            className={`px-2 py-1 rounded-lg text-[10px] font-black cursor-pointer transition-all ${
+                              deliveryStatus === 'not_reached'
+                                ? 'bg-amber-500 text-white shadow-2xs'
+                                : 'text-slate-600 hover:bg-white'
+                            }`}
+                          >
+                            Not Reached
                           </button>
                         </div>
                       </td>
