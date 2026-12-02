@@ -1597,23 +1597,7 @@ export const CentralKitchen = ({ shopsList = [], orders = [], inventoryList = []
                             ✓ Shown in All {shopsList.length} Branches
                           </span>
                         </td>
-                        <td className="py-2.5 px-3 text-right space-x-1.5">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setNewBatchForm({
-                                ...newBatchForm,
-                                itemName: item.name,
-                                category: item.category,
-                                preparedQty: String(item.qty),
-                                unit: item.unit
-                              });
-                              setIsNewBatchOpen(true);
-                            }}
-                            className="px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-[#3D040A] text-[11px] font-black cursor-pointer"
-                          >
-                            + Prep Batch
-                          </button>
+                        <td className="py-2.5 px-3 text-right">
                           <button
                             type="button"
                             onClick={() => handleDeleteKitchenFoodItem(item.id)}
