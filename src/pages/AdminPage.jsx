@@ -3125,6 +3125,7 @@ export const AdminPage = () => {
                     {[
                       { id: 'orders', label: 'Assigned Store Orders', count: currentShop?.assignedOrders?.length || 3 },
                       { id: 'inventory', label: 'In-Store Stock Levels', count: currentShop?.inventory?.length || 6 },
+                      { id: 'central-kitchen', label: 'Central Kitchen', count: ckPreparedInventory.length },
                       { id: 'fleet', label: 'Delivery Boys & Fleet', count: currentShop?.dispatchFleetCount || 8 },
                       { id: 'profile', label: 'Store Timings & Profile' }
                     ].map((tab) => (
@@ -3215,15 +3216,6 @@ export const AdminPage = () => {
                         </tbody>
                       </table>
                     </div>
-
-                    {/* Central Kitchen Prepared Food Inventory & Transfers for this Branch */}
-                    <BranchFoodRequestsPanel
-                      currentShop={currentShop}
-                      shopsList={shopsList}
-                      ckPreparedInventory={ckPreparedInventory}
-                      setCkPreparedInventory={setCkPreparedInventory}
-                      showToast={showToast}
-                    />
                   </div>
                 )}
 
@@ -3283,8 +3275,12 @@ export const AdminPage = () => {
                         </tbody>
                       </table>
                     </div>
+                  </div>
+                )}
 
-                    {/* Central Kitchen Prepared Food Inventory & Transfers for this Branch */}
+                {/* SubTab 2.5: Branch Central Kitchen (Food Supplied by Main Branch) */}
+                {storeActiveSubTab === 'central-kitchen' && (
+                  <div className="space-y-3">
                     <BranchFoodRequestsPanel
                       currentShop={currentShop}
                       shopsList={shopsList}
