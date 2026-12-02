@@ -938,30 +938,6 @@ export const CentralKitchen = ({ shopsList = [], orders = [], inventoryList = []
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           <button
             type="button"
-            onClick={() => setIsAutoEntryEnabled((prev) => !prev)}
-            className={`px-3.5 py-2.5 rounded-2xl text-xs font-black flex items-center gap-1.5 cursor-pointer border transition-all ${
-              isAutoEntryEnabled
-                ? 'bg-emerald-50 border-emerald-300 text-emerald-800 shadow-2xs'
-                : 'bg-slate-100 border-slate-200 text-slate-600'
-            }`}
-            title="Toggle automated kitchen prep & branch-to-branch stock balancing"
-          >
-            <Zap className={`w-3.5 h-3.5 ${isAutoEntryEnabled ? 'text-emerald-600 fill-emerald-500' : 'text-slate-400'}`} />
-            <span>Auto-Entry: {isAutoEntryEnabled ? 'ON' : 'OFF'}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => runAutomatedKitchenSync(true)}
-            className="px-3.5 py-2.5 rounded-2xl bg-amber-50 hover:bg-amber-100 border border-amber-300 text-[#7D0A14] text-xs font-black flex items-center gap-1.5 cursor-pointer transition-all active:scale-95"
-            title="Scan orders & branch stock to auto-create entries now"
-          >
-            <Zap className="w-3.5 h-3.5 text-amber-600" />
-            <span>Auto-Sync Now</span>
-          </button>
-
-          <button
-            type="button"
             onClick={() => setIsTransferModalOpen(true)}
             className="px-4 py-2.5 rounded-2xl bg-amber-100 hover:bg-amber-200 border border-amber-300 text-[#3D040A] text-xs font-black flex items-center gap-1.5 cursor-pointer transition-all active:scale-95"
           >
