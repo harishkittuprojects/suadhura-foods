@@ -783,6 +783,8 @@ export const CentralKitchen = ({ shopsList = [], orders = [], inventoryList = []
       toBranchId: transferForm.toBranchId,
       toBranchName: toShop?.shortName || toShop?.name || transferForm.toBranchId,
       itemName: transferForm.itemName.trim(),
+      category: transferForm.category || 'Main Course',
+      image: getDefaultFoodImage(transferForm.itemName, transferForm.category || 'Main Course'),
       qty: Number(transferForm.qty) || 5,
       unit: transferForm.unit,
       reason: transferForm.reason,
@@ -2003,16 +2005,41 @@ export const CentralKitchen = ({ shopsList = [], orders = [], inventoryList = []
                 </div>
               </div>
 
-              <div>
-                <label className="font-bold text-slate-700 block mb-1">Food / Curry Item *</label>
-                <input
-                  type="text"
-                  required
-                  value={transferForm.itemName}
-                  onChange={(e) => setTransferForm({ ...transferForm, itemName: e.target.value })}
-                  placeholder="e.g. Chicken Curry Pot, Hyderabadi Biryani, Dal Tadka"
-                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 font-semibold bg-[#FAF5EC]"
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="sm:col-span-2">
+                  <label className="font-bold text-slate-700 block mb-1">Food / Curry Item *</label>
+                  <div className="flex items-center gap-2">
+                    <img
+                      src={getDefaultFoodImage(transferForm.itemName, transferForm.category || 'Main Course')}
+                      alt="Food preview"
+                      className="w-10 h-10 rounded-xl object-cover border border-[#EDE1D1] shrink-0 bg-white shadow-2xs"
+                      title="Auto-selected food image"
+                    />
+                    <input
+                      type="text"
+                      required
+                      value={transferForm.itemName}
+                      onChange={(e) => setTransferForm({ ...transferForm, itemName: e.target.value })}
+                      placeholder="e.g. Chicken Curry Pot, Hyderabadi Biryani"
+                      className="w-full px-3.5 py-2 rounded-xl border border-slate-200 font-semibold bg-[#FAF5EC]"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Category</label>
+                  <select
+                    value={transferForm.category || 'Main Course'}
+                    onChange={(e) => setTransferForm({ ...transferForm, category: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 font-semibold bg-[#FAF5EC]"
+                  >
+                    <option>Main Course</option>
+                    <option>Biryani &amp; Pulao</option>
+                    <option>Curries &amp; Gravies</option>
+                    <option>Morning Tiffin</option>
+                    <option>Snacks &amp; Chaat</option>
+                    <option>Sweets &amp; Desserts</option>
+                  </select>
+                </div>
               </div>
 
               <div className="grid grid-cols-3 gap-3">
