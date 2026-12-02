@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import 'aos/dist/aos.css';
 import './index.css';
 import App from './App.jsx';
+import { hydrateFromCloud, installCloudSyncHook } from './utils/cloudSync.js';
 
 class ErrorBoundary extends Component {
   constructor(props) {
@@ -58,11 +59,14 @@ class ErrorBoundary extends Component {
 
 const rootEl = document.getElementById('root');
 if (rootEl) {
-  createRoot(rootEl).render(
-    <StrictMode>
-      <ErrorBoundary>
-        <App />
-      </ErrorBoundary>
-    </StrictMode>
-  );
+  installCloudSyncHook();
+  hydrateFromCloud().finally(() => {
+    createRoot(rootEl).render(
+      <StrictMode>
+        <ErrorBoundary>
+          <App />
+        </ErrorBoundary>
+      </StrictMode>
+    );
+  });
 }
