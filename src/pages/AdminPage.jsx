@@ -262,7 +262,7 @@ export const AdminPage = () => {
       if (p.includes('catering-leads') || h.includes('catering-leads')) {
         return 'catering-leads';
       }
-      if (p.includes('central-kitchen') || h.includes('central-kitchen')) {
+      if (p.includes('central-kitchen') || h.includes('central-kitchen') || p.includes('main-branch') || h.includes('main-branch')) {
         return 'central-kitchen';
       }
       if (p.includes('purchase') || h.includes('purchase')) {
@@ -2566,6 +2566,33 @@ export const AdminPage = () => {
 
               {branchesDropdownOpen && !isSidebarCollapsed && (
                 <div className="pl-4 pr-1 py-1 space-y-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      try {
+                        if (window.history && window.history.pushState) {
+                          window.history.pushState(null, '', '/main-branch');
+                        }
+                      } catch {}
+                      setActiveTab('central-kitchen');
+                      setSidebarOpen(false);
+                      showToast('⭐ Opened Main Branch (Central Kitchen Hub)', 'success');
+                    }}
+                    className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-black transition-all text-left cursor-pointer border ${
+                      activeTab === 'central-kitchen'
+                        ? 'bg-amber-400/20 text-[#F5A623] border-[#F5A623]/60 shadow-xs'
+                        : 'bg-[#2C0307]/80 text-amber-200 border-amber-400/20 hover:bg-white/10 hover:text-white'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="text-[11px]">⭐</span>
+                      <span className="truncate">Main Branch</span>
+                    </div>
+                    <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-black/30 text-amber-300 shrink-0 ml-2">
+                      /main-branch
+                    </span>
+                  </button>
+
                   {shopsList.map((shop, idx) => {
                     const branchNum = getBranchNum(shop, idx + 1);
                     const isBranchActive =
