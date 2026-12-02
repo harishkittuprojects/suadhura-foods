@@ -971,6 +971,16 @@ export const CentralKitchen = ({ isMainBranch = false, shopsList = [], orders = 
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {!isMainBranch && (
+            <button
+              type="button"
+              onClick={() => setIsTransferModalOpen(true)}
+              className="px-4 py-2.5 rounded-2xl bg-amber-100 hover:bg-amber-200 border border-amber-300 text-[#3D040A] text-xs font-black flex items-center gap-1.5 cursor-pointer transition-all active:scale-95"
+            >
+              <ArrowRight className="w-4 h-4 text-[#7D0A14]" />
+              <span>Branch-to-Branch</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setIsNewBatchOpen(true)}
