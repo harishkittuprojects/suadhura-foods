@@ -1607,7 +1607,6 @@ export const CentralKitchen = ({ isMainBranch = false, shopsList = [], orders = 
                       <th className="py-2.5 px-3">Food Item</th>
                       <th className="py-2.5 px-3">Category</th>
                       <th className="py-2.5 px-3">Central Kitchen Stock</th>
-                      <th className="py-2.5 px-3">Synced Branches</th>
                       <th className="py-2.5 px-3 text-center">Delivery</th>
                       <th className="py-2.5 px-3 text-right">Actions</th>
                     </tr>
@@ -1654,24 +1653,6 @@ export const CentralKitchen = ({ isMainBranch = false, shopsList = [], orders = 
                             >
                               +
                             </button>
-                          </div>
-                        </td>
-                        <td className="py-2.5 px-3">
-                          <div className="space-y-1">
-                            <span className="inline-block px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-black">
-                              ✓ Shown in All {shopsList.length} Branches
-                            </span>
-                            {(() => {
-                              const notReachedBranches = shopsList.filter(
-                                (s) => item.branchDeliveryStatus?.[s.id] === 'not_reached'
-                              );
-                              if (notReachedBranches.length === 0) return null;
-                              return (
-                                <div className="text-[10px] font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2 py-0.5 w-fit">
-                                  ⚠️ Not Reached: {notReachedBranches.map((s) => s.shortName || s.name).join(', ')}
-                                </div>
-                              );
-                            })()}
                           </div>
                         </td>
                         <td className="py-2.5 px-3 text-center">
