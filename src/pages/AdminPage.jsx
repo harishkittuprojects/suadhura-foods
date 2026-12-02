@@ -552,7 +552,32 @@ export const AdminPage = () => {
     showToast(`🏪 Added ${newShop.shortName}! Route /branch${nextNum} is now live.`, 'success');
   };
 
-  const handleShopLogin = (loginIdOrShop) => {
+  const handleShopLogin = (loginIdOrShop, enteredPassword) => {
+    if (
+      loginIdOrShop === 'main-branch' ||
+      (typeof loginIdOrShop === 'string' &&
+        ['mainbranch', 'main-branch', 'main branch', 'centralkitchen', 'central-kitchen'].includes(
+          loginIdOrShop.trim().toLowerCase()
+        ))
+    ) {
+      if (loginIdOrShop !== 'main-branch' && enteredPassword !== undefined && enteredPassword !== 'password123') {
+        setShopLoginError('Invalid Main Branch password. Default password is password123');
+        showToast('❌ Invalid Main Branch password.', 'error');
+        return;
+      }
+      setIsShopLoginModalOpen(false);
+      setShopLoginError('');
+      setShopLoginForm({ loginId: '', password: '' });
+      setActiveTab('main-branch');
+      try {
+        if (window.history && window.history.pushState) {
+          window.history.pushState(null, '', '/main-branch');
+        }
+      } catch {}
+      showToast('⭐ Opened Main Branch (/main-branch)', 'success');
+      return;
+    }
+
     let targetShop = null;
     if (typeof loginIdOrShop === 'object' && loginIdOrShop?.id) {
       targetShop = shopsList.find(s => s.id === loginIdOrShop.id) || loginIdOrShop;
@@ -570,9 +595,18 @@ export const AdminPage = () => {
     }
 
     if (!targetShop) {
-      setShopLoginError('Invalid Branch credentials. Please enter branch1, branch2, or branch3 (password: password123)');
-      showToast('❌ Branch credentials not recognized. Enter branch1, branch2, or branch3.', 'error');
+      setShopLoginError('Invalid Branch credentials. Please enter branch1, branch2, branch3, or mainbranch (password: password123)');
+      showToast('❌ Branch credentials not recognized. Enter branch1, branch2, branch3, or mainbranch.', 'error');
       return;
+    }
+
+    if (typeof loginIdOrShop === 'string' && enteredPassword !== undefined) {
+      const expectedPassword = targetShop.password || 'password123';
+      if (enteredPassword !== expectedPassword) {
+        setShopLoginError(`Invalid password for ${targetShop.loginId || targetShop.shortName}. Default: password123`);
+        showToast('❌ Invalid branch password.', 'error');
+        return;
+      }
     }
 
     setCurrentShop(targetShop);
@@ -9563,9 +9597,33 @@ export const AdminPage = () => {
             {/* Quick 1-Click Fast Login Cards for Branch 1, Branch 2, Branch 3 */}
             <div className="space-y-2">
               <label className="text-[10px] uppercase font-black tracking-wider text-slate-400 block">
-                Quick 1-Click Fast Branch Login & Open /branch1, /branch2, /branch3
+                Quick 1-Click Fast Branch Login &amp; Open /main-branch, /branch1, /branch2, /branch3
               </label>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => handleShopLogin('main-branch')}
+                  className={`p-3 rounded-2xl border text-left transition-all cursor-pointer flex flex-col justify-between gap-2 ${
+                    activeTab === 'main-branch'
+                      ? 'border-[#F5A623] bg-amber-50 ring-2 ring-[#F5A623]/25 shadow-xs'
+                      : 'border-amber-200 bg-amber-50/40 hover:border-amber-300 hover:bg-amber-50'
+                  }`}
+                >
+                  <div>
+                    <div className="flex items-center justify-between">
+                      <span className="font-black text-[#3D040A] text-xs">⭐ Main Branch</span>
+                      <span className="text-[9px] font-extrabold px-1.5 py-0.2 rounded bg-white border border-amber-300 text-[#7D0A14]">
+                        MAIN HUB
+                      </span>
+                    </div>
+                    <p className="text-[10px] text-slate-500 mt-0.5 line-clamp-1">Central Kitchen Hub</p>
+                  </div>
+
+                  <div className="flex items-center gap-1 text-[11px] font-black text-[#7D0A14]">
+                    <span>Open /main-branch</span>
+                    <ArrowRight className="w-3 h-3" />
+                  </div>
+                </button>
                 {shopsList.map((shop, idx) => {
                   const bNum = getBranchNum(shop, idx + 1);
                   return (
@@ -9628,13 +9686,13 @@ export const AdminPage = () => {
                       setShopLoginForm({ ...shopLoginForm, loginId: e.target.value });
                       setShopLoginError('');
                     }}
-                    placeholder="e.g. branch1, branch2, branch3 (or shop1)"
+                    placeholder="e.g. mainbranch, branch1, branch2, branch3"
                     className="w-full pl-9 pr-3.5 py-2.5 rounded-xl border border-slate-200 font-semibold focus:outline-none focus:ring-2 focus:ring-[#7D0A14]"
                     required
                   />
                 </div>
                 <span className="text-[10px] text-slate-400 mt-0.5 block">
-                  Tip: Enter <strong>branch1</strong>, <strong>branch2</strong>, or <strong>branch3</strong> (password: <strong>password123</strong>)
+                  Tip: Enter <strong>mainbranch</strong>, <strong>branch1</strong>, <strong>branch2</strong>, or <strong>branch3</strong> (password: <strong>password123</strong>)
                 </span>
               </div>
 
