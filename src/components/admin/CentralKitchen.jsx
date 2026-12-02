@@ -318,8 +318,43 @@ export const CentralKitchen = ({ shopsList = [], orders = [], inventoryList = []
   useEffect(() => {
     try {
       localStorage.setItem('sumadhura_ck_transfers_manual', JSON.stringify(transfers));
+      const bc = new BroadcastChannel('sumadhura_sync_channel');
+      bc.postMessage({ type: 'CK_TRANSFERS_UPDATED' });
+      bc.close();
     } catch {}
   }, [transfers]);
+
+  useEffect(() => {
+    const syncFromStorage = () => {
+      try {
+        const savedTransfers = localStorage.getItem('sumadhura_ck_transfers_manual');
+        if (savedTransfers) setTransfers(JSON.parse(savedTransfers));
+      } catch {}
+    };
+    const syncInvFromStorage = () => {
+      try {
+        const savedInv = localStorage.getItem('sumadhura_ck_prepared_inventory');
+        if (savedInv) setKitchenFoodInventory(JSON.parse(savedInv));
+      } catch {}
+    };
+
+    window.addEventListener('sumadhura_ck_transfers_updated', syncFromStorage);
+    window.addEventListener('sumadhura_ck_inventory_updated', syncInvFromStorage);
+    let bc;
+    try {
+      bc = new BroadcastChannel('sumadhura_sync_channel');
+      bc.onmessage = (ev) => {
+        if (ev?.data?.type === 'CK_TRANSFERS_UPDATED') syncFromStorage();
+        if (ev?.data?.type === 'CK_INVENTORY_UPDATED') syncInvFromStorage();
+      };
+    } catch {}
+
+    return () => {
+      window.removeEventListener('sumadhura_ck_transfers_updated', syncFromStorage);
+      window.removeEventListener('sumadhura_ck_inventory_updated', syncInvFromStorage);
+      if (bc) bc.close();
+    };
+  }, []);
 
   useEffect(() => {
     try {
@@ -1275,9 +1310,9 @@ export const CentralKitchen = ({ shopsList = [], orders = [], inventoryList = []
                         : 'bg-amber-50 text-amber-800 border-amber-200'
                     }`}
                   >
-                    <option>Requested</option>
-                    <option>In Transit</option>
-                    <option>Received at Branch</option>
+                    <option value="Requested">Requested</option>
+                    <option value="In Transit">In Transit</option>
+                    <option value="Received at Branch">Reached at Branch</option>
                   </select>
                 </div>
               </div>
@@ -1664,13 +1699,21 @@ export const CentralKitchen = ({ shopsList = [], orders = [], inventoryList = []
           {/* 3. Active Branch-to-Branch Food Transfers (Shown directly on same view) */}
           {filteredTransfers.length > 0 && (
             <div className="bg-white rounded-3xl border border-[#EDE1D1] p-5 shadow-xs space-y-3">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h3 className="text-base font-black text-slate-900">
-                    Branch-to-Branch Food Transfers ({filteredTransfers.length})
-                  </h3>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="text-base font-black text-slate-900">
+                      Branch-to-Branch Food Transfers ({filteredTransfers.length})
+                    </h3>
+                    <span className="px-2 py-0.5 rounded-full bg-blue-50 text-blue-800 border border-blue-200 text-[10px] font-black">
+                      Requested: {filteredTransfers.filter((t) => t.status === 'Requested').length}
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-[10px] font-black">
+                      Reached: {filteredTransfers.filter((t) => t.status === 'Received at Branch').length}
+                    </span>
+                  </div>
                   <p className="text-xs text-slate-500">
-                    Live surplus food transfers between branches (updates branch stock automatically)
+                    Live branch requests, dispatches &amp; reached confirmations
                   </p>
                 </div>
                 <button
@@ -1728,9 +1771,9 @@ export const CentralKitchen = ({ shopsList = [], orders = [], inventoryList = []
                               : 'bg-amber-50 text-amber-800 border-amber-200'
                           }`}
                         >
-                          <option>Requested</option>
-                          <option>In Transit</option>
-                          <option>Received at Branch</option>
+                          <option value="Requested">Requested</option>
+                          <option value="In Transit">In Transit</option>
+                          <option value="Received at Branch">Reached at Branch</option>
                         </select>
                         <button
                           type="button"
