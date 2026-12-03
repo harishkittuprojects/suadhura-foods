@@ -471,7 +471,26 @@ export const AdminPage = () => {
     dailyCapacity: 400,
     dispatchFleetCount: 6
   });
-  const [shopLoginForm, setShopLoginForm] = useState({ loginId: '', password: '' });
+  const [shopLoginForm, setShopLoginForm] = useState(() => {
+    try {
+      const decoded = decodeURIComponent(window.location.pathname + window.location.hash).toLowerCase();
+      if (decoded.includes('main-branch') || decoded.includes('central-kitchen')) {
+        return { loginId: 'mainbranch', password: '' };
+      }
+      const match = decoded.match(/branch[\/\s-]?(\d+)/i);
+      if (match && match[1]) {
+        return { loginId: `branch${match[1]}`, password: '' };
+      }
+    } catch {}
+    return { loginId: '', password: '' };
+  });
+  const [isAdminLoggedIn, setIsAdminLoggedIn] = useState(() => {
+    try {
+      return sessionStorage.getItem('sumadhura_admin_session') === 'true';
+    } catch {
+      return false;
+    }
+  });
   const [shopLoginError, setShopLoginError] = useState('');
   const [storeActiveSubTab, setStoreActiveSubTab] = useState('orders'); // 'orders' | 'inventory' | 'fleet' | 'profile'
   const [editStoreForm, setEditStoreForm] = useState(null);
@@ -562,6 +581,10 @@ export const AdminPage = () => {
   });
 
   const markBranchAuthenticated = (branchKey) => {
+    setIsAdminLoggedIn(true);
+    try {
+      sessionStorage.setItem('sumadhura_admin_session', 'true');
+    } catch {}
     setAuthenticatedBranches((prev) => {
       if (prev.includes(branchKey)) return prev;
       const next = [...prev, branchKey];
@@ -570,6 +593,18 @@ export const AdminPage = () => {
       } catch {}
       return next;
     });
+  };
+
+  const handleBranchLogout = () => {
+    setIsAdminLoggedIn(false);
+    setAuthenticatedBranches([]);
+    setShopLoginForm({ loginId: '', password: '' });
+    setShopLoginError('');
+    try {
+      sessionStorage.removeItem('sumadhura_admin_session');
+      sessionStorage.removeItem('sumadhura_auth_branches');
+    } catch {}
+    showToast('Logged out. Please login with your Branch credentials.', 'info');
   };
 
   const openBranchWithAuth = (branchOrMain, loginIdHint) => {
@@ -2575,6 +2610,148 @@ export const AdminPage = () => {
     }
   };
 
+  if (!isAdminLoggedIn) {
+    return (
+      <div className="min-h-screen w-full bg-[#3D040A] flex items-center justify-center p-4 font-sans">
+        <div className="bg-white rounded-3xl max-w-xl w-full p-6 sm:p-8 shadow-2xl border border-[#EDE1D1] space-y-5">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="w-12 h-12 rounded-2xl bg-[#7D0A14] flex items-center justify-center shadow-lg shrink-0">
+                <Store className="w-6 h-6 text-[#F5A623]" />
+              </div>
+              <div>
+                <span className="text-[10px] font-black uppercase tracking-wider text-[#7D0A14] bg-amber-100 px-2 py-0.5 rounded-full border border-amber-300">
+                  Sumadhura Foods • Admin Portal
+                </span>
+                <h2 className="text-xl font-black text-slate-900 mt-1">Branch Login</h2>
+                <p className="text-xs text-slate-500">
+                  Select your branch and enter password to access Admin Operations.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => navigateTo('home')}
+              className="px-3 py-1.5 rounded-xl bg-[#FAF5EC] hover:bg-[#F3EAD9] text-[#7D0A14] text-xs font-black border border-[#EDE1D1] cursor-pointer shrink-0"
+            >
+              Storefront
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              onClick={() => {
+                setShopLoginForm({ loginId: 'mainbranch', password: '' });
+                setShopLoginError('');
+              }}
+              className={`p-3 rounded-2xl border text-left transition-all cursor-pointer flex flex-col justify-between gap-1.5 ${
+                shopLoginForm.loginId === 'mainbranch'
+                  ? 'border-[#7D0A14] bg-amber-50 ring-2 ring-[#7D0A14]/20'
+                  : 'border-amber-200 bg-amber-50/40 hover:bg-amber-50'
+              }`}
+            >
+              <div className="flex items-center justify-between">
+                <span className="font-black text-[#3D040A] text-xs">⭐ Main Branch</span>
+                <span className="text-[9px] font-extrabold px-1.5 py-0.2 rounded bg-white border border-amber-300 text-[#7D0A14]">
+                  MAIN HUB
+                </span>
+              </div>
+              <span className="text-[10px] text-slate-500">Login ID: mainbranch</span>
+            </button>
+
+            {shopsList.map((shop, idx) => {
+              const bNum = getBranchNum(shop, idx + 1);
+              const bLogin = shop.loginId || `branch${bNum}`;
+              return (
+                <button
+                  key={shop.id}
+                  type="button"
+                  onClick={() => {
+                    setShopLoginForm({ loginId: bLogin, password: '' });
+                    setShopLoginError('');
+                  }}
+                  className={`p-3 rounded-2xl border text-left transition-all cursor-pointer flex flex-col justify-between gap-1.5 ${
+                    shopLoginForm.loginId === bLogin
+                      ? 'border-[#7D0A14] bg-[#FAF5EC] ring-2 ring-[#7D0A14]/20'
+                      : 'border-slate-200 hover:bg-slate-50'
+                  }`}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="font-black text-slate-900 text-xs">{shop.shortName}</span>
+                    <span className="text-[9px] font-extrabold px-1.5 py-0.2 rounded bg-white border border-[#EDE1D1] text-[#7D0A14]">
+                      {shop.branchCode}
+                    </span>
+                  </div>
+                  <span className="text-[10px] text-slate-500">Login ID: {bLogin}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              handleShopLogin(shopLoginForm.loginId, shopLoginForm.password);
+            }}
+            className="space-y-3.5 text-xs"
+          >
+            <div>
+              <label className="font-bold text-slate-700 block mb-1">Branch Login ID *</label>
+              <div className="relative">
+                <User className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={shopLoginForm.loginId}
+                  onChange={(e) => {
+                    setShopLoginForm({ ...shopLoginForm, loginId: e.target.value });
+                    setShopLoginError('');
+                  }}
+                  placeholder="e.g. mainbranch, branch1, branch2, branch3"
+                  className="w-full pl-9 pr-3.5 py-2.5 rounded-xl border border-slate-200 font-semibold focus:outline-none focus:ring-2 focus:ring-[#7D0A14]"
+                  required
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="font-bold text-slate-700 block mb-1">Password *</label>
+              <div className="relative">
+                <Key className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="password"
+                  value={shopLoginForm.password}
+                  onChange={(e) => {
+                    setShopLoginForm({ ...shopLoginForm, password: e.target.value });
+                    setShopLoginError('');
+                  }}
+                  placeholder="Enter branch password (default: password123)"
+                  className="w-full pl-9 pr-3.5 py-2.5 rounded-xl border border-slate-200 font-semibold focus:outline-none focus:ring-2 focus:ring-[#7D0A14]"
+                  required
+                />
+              </div>
+            </div>
+
+            {shopLoginError && (
+              <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{shopLoginError}</span>
+              </div>
+            )}
+
+            <button
+              type="submit"
+              className="w-full py-3 rounded-xl bg-[#7D0A14] hover:bg-[#60060E] text-white font-black text-xs flex items-center justify-center gap-2 shadow-lg cursor-pointer transition-all active:scale-95"
+            >
+              <Key className="w-3.5 h-3.5 text-[#F5A623]" />
+              <span>Login to Branch Operations</span>
+            </button>
+          </form>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="flex h-screen w-full bg-[#FAF5EC] text-[#3D040A] overflow-hidden font-sans">
                   {/* ============================================================= */}
@@ -2987,6 +3164,15 @@ export const AdminPage = () => {
             >
               <ExternalLink className="w-3.5 h-3.5 shrink-0" />
               <span>Storefront</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleBranchLogout}
+              className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 font-black text-xs border border-rose-200 transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+              title="Logout & return to Branch Login"
+            >
+              <LogOut className="w-3.5 h-3.5 shrink-0" />
+              <span>Logout</span>
             </button>
           </div>
         </header>
