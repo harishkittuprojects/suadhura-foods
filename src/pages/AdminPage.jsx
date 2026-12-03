@@ -492,7 +492,7 @@ export const AdminPage = () => {
     }
   });
   const [shopLoginError, setShopLoginError] = useState('');
-  const [storeActiveSubTab, setStoreActiveSubTab] = useState('orders'); // 'orders' | 'inventory' | 'fleet' | 'profile'
+  const [storeActiveSubTab, setStoreActiveSubTab] = useState('central-kitchen'); // 'central-kitchen' | 'orders' | 'inventory' | 'fleet' | 'profile'
   const [editStoreForm, setEditStoreForm] = useState(null);
   const [isMobileSearchOpen, setIsMobileSearchOpen] = useState(false);
   const [branchesDropdownOpen, setBranchesDropdownOpen] = useState(false);
@@ -681,7 +681,8 @@ export const AdminPage = () => {
     setShopLoginError('');
     setShopLoginForm({ loginId: '', password: '' });
 
-    // AUTOMATICALLY OPEN BRANCH DETAILS AND UPDATE URL TO /branch1, /branch2, /branch3+
+    // AUTOMATICALLY OPEN BRANCH DETAILS (CENTRAL KITCHEN TAB) AND UPDATE URL TO /branch1, /branch2, /branch3+
+    setStoreActiveSubTab('central-kitchen');
     setActiveTab('shop-store-details');
     const branchNum = getBranchNum(targetShop, '1');
     try {
