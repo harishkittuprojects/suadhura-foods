@@ -825,14 +825,17 @@ export const CentralKitchen = ({ isMainBranch = false, shopsList = [], orders = 
     }
 
     const fromShop = shopsList.find((s) => s.id === transferForm.fromBranchId);
-    const toShop = shopsList.find((s) => s.id === transferForm.toBranchId);
+    const isToMainBranch = transferForm.toBranchId === 'central-kitchen';
+    const toShop = isToMainBranch ? null : shopsList.find((s) => s.id === transferForm.toBranchId);
 
     const created = {
       id: `TRF-${Date.now().toString().slice(-4)}`,
       fromBranchId: transferForm.fromBranchId,
       fromBranchName: fromShop?.shortName || fromShop?.name || transferForm.fromBranchId,
       toBranchId: transferForm.toBranchId,
-      toBranchName: toShop?.shortName || toShop?.name || transferForm.toBranchId,
+      toBranchName: isToMainBranch
+        ? 'Main Branch (Central Kitchen)'
+        : toShop?.shortName || toShop?.name || transferForm.toBranchId,
       itemName: transferForm.itemName.trim(),
       category: transferForm.category || 'Main Course',
       image: getDefaultFoodImage(transferForm.itemName, transferForm.category || 'Main Course'),
@@ -849,14 +852,21 @@ export const CentralKitchen = ({ isMainBranch = false, shopsList = [], orders = 
 
     setTransfers([created, ...transfers]);
 
-    // Update Branch Stocks in Central Kitchen Prepared Food Inventory
+    // Update Branch Stocks (and Main Central Kitchen pool when returning surplus to Main Branch)
     if (kitchenFoodInventory.length > 0) {
       const updatedFoodInv = kitchenFoodInventory.map((fi) => {
         if (fi.name.toLowerCase().trim() !== created.itemName.toLowerCase().trim()) return fi;
         const currentStocks = { ...(fi.branchStocks || {}) };
         const fromCurrent = Number(currentStocks[created.fromBranchId] ?? 0);
-        const toCurrent = Number(currentStocks[created.toBranchId] ?? 0);
         currentStocks[created.fromBranchId] = Math.max(0, fromCurrent - created.qty);
+        if (isToMainBranch) {
+          return {
+            ...fi,
+            qty: Number(fi.qty || 0) + created.qty,
+            branchStocks: currentStocks,
+          };
+        }
+        const toCurrent = Number(currentStocks[created.toBranchId] ?? 0);
         currentStocks[created.toBranchId] = toCurrent + created.qty;
         return { ...fi, branchStocks: currentStocks };
       });
@@ -2220,6 +2230,7 @@ export const CentralKitchen = ({ isMainBranch = false, shopsList = [], orders = 
                         {shop.shortName || shop.name}
                       </option>
                     ))}
+                    <option value="central-kitchen">⭐ Main Branch (Central Kitchen)</option>
                   </select>
                 </div>
 
@@ -2235,6 +2246,7 @@ export const CentralKitchen = ({ isMainBranch = false, shopsList = [], orders = 
                         {shop.shortName || shop.name}
                       </option>
                     ))}
+                    <option value="central-kitchen">⭐ Main Branch (Central Kitchen)</option>
                   </select>
                 </div>
               </div>
