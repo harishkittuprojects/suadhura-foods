@@ -607,33 +607,7 @@ export const AdminPage = () => {
     showToast('Logged out. Please login with your Branch credentials.', 'info');
   };
 
-  const openBranchWithAuth = (branchOrMain, loginIdHint) => {
-    const key = branchOrMain === 'main-branch' ? 'main-branch' : branchOrMain.id;
-    if (authenticatedBranches.includes(key)) {
-      if (branchOrMain === 'main-branch') {
-        setActiveTab('main-branch');
-        try {
-          if (window.history && window.history.pushState) {
-            window.history.pushState(null, '', '/main-branch');
-          }
-        } catch {}
-        showToast('⭐ Opened Main Branch (Central Kitchen Hub)', 'success');
-      } else {
-        const branchNum = getBranchNum(branchOrMain, '1');
-        setCurrentShop(branchOrMain);
-        try {
-          localStorage.setItem('sumadhura_active_shop_id', branchOrMain.id);
-          if (window.history && window.history.pushState) {
-            window.history.pushState(null, '', `/branch${branchNum}`);
-          }
-        } catch {}
-        setActiveTab('shop-store-details');
-        showToast(`🏪 Opened ${branchOrMain.shortName} (/branch${branchNum})`, 'success');
-      }
-      setSidebarOpen(false);
-      return;
-    }
-
+  const openBranchWithAuth = (_branchOrMain, loginIdHint) => {
     setShopLoginForm({ loginId: loginIdHint, password: '' });
     setShopLoginError('');
     setIsShopLoginModalOpen(true);
