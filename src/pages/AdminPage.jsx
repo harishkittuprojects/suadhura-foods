@@ -7482,6 +7482,7 @@ export const AdminPage = () => {
           {(activeTab === 'central-kitchen' || activeTab === 'main-branch') && (
             <CentralKitchen
               isMainBranch={activeTab === 'main-branch'}
+              currentShop={currentShop}
               shopsList={shopsList}
               orders={orders}
               inventoryList={inventoryList}

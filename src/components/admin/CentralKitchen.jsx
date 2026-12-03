@@ -186,7 +186,7 @@ const DEFAULT_TRANSFERS = [
 
 const BATCH_STATUSES = ['Planned', 'Cooking', 'Quality Checked', 'Ready for Allocation', 'Dispatched'];
 
-export const CentralKitchen = ({ isMainBranch = false, shopsList = [], orders = [], inventoryList = [], showToast }) => {
+export const CentralKitchen = ({ isMainBranch = false, currentShop = null, shopsList = [], orders = [], inventoryList = [], showToast }) => {
   const [isAutoEntryEnabled, setIsAutoEntryEnabled] = useState(() => {
     try {
       const saved = localStorage.getItem('sumadhura_ck_auto_entry');
@@ -262,9 +262,14 @@ export const CentralKitchen = ({ isMainBranch = false, shopsList = [], orders = 
   // All items in shopsList are retail branches; Central Kitchen is the separate Main Hub
   const allBranches = shopsList;
 
+  const defaultFromBranchId =
+    (selectedBranchId !== 'all' ? selectedBranchId : currentShop?.id) ||
+    allBranches[0]?.id ||
+    'shop1';
+
   const [transferForm, setTransferForm] = useState({
-    fromBranchId: allBranches[1]?.id || 'shop2',
-    toBranchId: allBranches[0]?.id || 'shop1',
+    fromBranchId: defaultFromBranchId,
+    toBranchId: allBranches.find((b) => b.id !== defaultFromBranchId)?.id || 'central-kitchen',
     itemName: '',
     qty: '',
     unit: 'kg',
@@ -274,6 +279,22 @@ export const CentralKitchen = ({ isMainBranch = false, shopsList = [], orders = 
     driver: 'Rapido Rider',
     eta: '20 mins (Urgent)'
   });
+
+  useEffect(() => {
+    if (!isTransferModalOpen) return;
+    const activeFromId =
+      (selectedBranchId !== 'all' ? selectedBranchId : currentShop?.id) ||
+      allBranches[0]?.id ||
+      'shop1';
+    setTransferForm((prev) => ({
+      ...prev,
+      fromBranchId: activeFromId,
+      toBranchId:
+        prev.toBranchId && prev.toBranchId !== activeFromId
+          ? prev.toBranchId
+          : allBranches.find((b) => b.id !== activeFromId)?.id || 'central-kitchen',
+    }));
+  }, [isTransferModalOpen, currentShop?.id, selectedBranchId]);
 
   const [newBatchForm, setNewBatchForm] = useState({
     itemName: '',
