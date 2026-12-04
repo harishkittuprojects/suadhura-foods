@@ -491,6 +491,13 @@ export const AdminPage = () => {
       return false;
     }
   });
+  const [loggedInRole, setLoggedInRole] = useState(() => {
+    try {
+      return sessionStorage.getItem('sumadhura_logged_in_role') || 'branch';
+    } catch {
+      return 'branch';
+    }
+  });
   const [shopLoginError, setShopLoginError] = useState('');
   const [storeActiveSubTab, setStoreActiveSubTab] = useState('central-kitchen'); // 'central-kitchen' | 'orders' | 'inventory' | 'fleet' | 'profile'
   const [editStoreForm, setEditStoreForm] = useState(null);
@@ -597,11 +604,13 @@ export const AdminPage = () => {
 
   const handleBranchLogout = () => {
     setIsAdminLoggedIn(false);
+    setLoggedInRole('branch');
     setAuthenticatedBranches([]);
     setShopLoginForm({ loginId: '', password: '' });
     setShopLoginError('');
     try {
       sessionStorage.removeItem('sumadhura_admin_session');
+      sessionStorage.removeItem('sumadhura_logged_in_role');
       sessionStorage.removeItem('sumadhura_auth_branches');
     } catch {}
     showToast('Logged out. Please login with your Branch credentials.', 'info');
@@ -628,6 +637,10 @@ export const AdminPage = () => {
         return;
       }
       markBranchAuthenticated('main-branch');
+      setLoggedInRole('main-branch');
+      try {
+        sessionStorage.setItem('sumadhura_logged_in_role', 'main-branch');
+      } catch {}
       setIsShopLoginModalOpen(false);
       setShopLoginError('');
       setShopLoginForm({ loginId: '', password: '' });
@@ -671,6 +684,10 @@ export const AdminPage = () => {
     }
 
     markBranchAuthenticated(targetShop.id);
+    setLoggedInRole('branch');
+    try {
+      sessionStorage.setItem('sumadhura_logged_in_role', 'branch');
+    } catch {}
 
     setCurrentShop(targetShop);
     try {
@@ -7480,14 +7497,39 @@ export const AdminPage = () => {
           {/* CENTRAL KITCHEN: FOOD PREPARATION & OUTLET ALLOCATION     */}
           {/* ========================================================= */}
           {(activeTab === 'central-kitchen' || activeTab === 'main-branch') && (
-            <CentralKitchen
-              isMainBranch={activeTab === 'main-branch'}
-              currentShop={currentShop}
-              shopsList={shopsList}
-              orders={orders}
-              inventoryList={inventoryList}
-              showToast={showToast}
-            />
+            activeTab === 'central-kitchen' && loggedInRole !== 'main-branch' ? (
+              <div className="bg-white rounded-3xl border border-[#EDE1D1] p-4 sm:p-6 shadow-xs space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                  <div>
+                    <span className="text-[10px] font-black uppercase tracking-wider text-[#7D0A14] bg-amber-100 px-2 py-0.5 rounded-full border border-amber-300">
+                      {currentShop?.shortName || 'Branch'} • Central Kitchen
+                    </span>
+                    <h2 className="text-lg font-black text-slate-900 mt-1">
+                      Central Kitchen Food &amp; Branch-to-Branch Requests
+                    </h2>
+                  </div>
+                  <span className="text-xs font-bold text-emerald-700">
+                    Synced with Main Branch
+                  </span>
+                </div>
+                <BranchFoodRequestsPanel
+                  currentShop={currentShop}
+                  shopsList={shopsList}
+                  ckPreparedInventory={ckPreparedInventory}
+                  setCkPreparedInventory={setCkPreparedInventory}
+                  showToast={showToast}
+                />
+              </div>
+            ) : (
+              <CentralKitchen
+                isMainBranch={activeTab === 'main-branch'}
+                currentShop={currentShop}
+                shopsList={shopsList}
+                orders={orders}
+                inventoryList={inventoryList}
+                showToast={showToast}
+              />
+            )
           )}
 
           {/* ========================================================= */}
