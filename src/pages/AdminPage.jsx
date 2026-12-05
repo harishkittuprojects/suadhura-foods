@@ -3047,18 +3047,18 @@ export const AdminPage = () => {
         </header>
 
         {/* Desktop Header Bar (>= lg) */}
-        <header className="hidden lg:flex min-h-[58px] bg-white border-b border-[#E8DDCF] px-4 xl:px-6 py-2 items-center justify-between gap-3 shrink-0 z-20 shadow-xs">
+        <header className="hidden lg:flex min-h-[58px] bg-white border-b border-[#E8DDCF] px-3 xl:px-5 py-2 items-center justify-between gap-2 shrink-0 z-20 shadow-xs">
           {/* Left: Brand Breadcrumb & Page Heading */}
-          <div className="flex items-center gap-2.5 min-w-0 shrink-0">
-            <div>
-              <div className="flex items-center gap-1.5 text-[11px] font-bold text-slate-400 leading-tight">
-                <span>Sumadhura Operations</span>
-                <ChevronRight className="w-3 h-3 text-slate-300" />
-                <span className="text-[#7D0A14] font-black truncate max-w-[140px] xl:max-w-none">
+          <div className="flex items-center gap-2 min-w-0 flex-1">
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5 text-[11px] font-bold text-slate-400 leading-tight truncate">
+                <span className="shrink-0">Sumadhura Operations</span>
+                <ChevronRight className="w-3 h-3 text-slate-300 shrink-0" />
+                <span className="text-[#7D0A14] font-black truncate">
                   {activeTab === 'erp-suite' ? 'ERP Suite' : activeTab === 'invoices' ? 'Invoices' : activeTab === 'employees' ? 'Staff' : getTabHeading(activeTab)}
                 </span>
               </div>
-              <h1 className="text-sm xl:text-base font-black text-[#3D040A] tracking-tight leading-tight truncate max-w-[220px] xl:max-w-none">
+              <h1 className="text-sm xl:text-base font-black text-[#3D040A] tracking-tight leading-tight truncate">
                 {getTabHeading(activeTab)}
               </h1>
             </div>
@@ -3089,8 +3089,8 @@ export const AdminPage = () => {
             )}
           </div>
 
-          {/* Right Actions: ERP, POS Counter, Branch Switcher, New Order, Storefront */}
-          <div className="flex items-center gap-1.5 xl:gap-2 shrink-0">
+          {/* Right Actions: ERP, POS Counter, Branch Switcher, New Order, Storefront, Logout */}
+          <div className="flex flex-wrap items-center justify-end gap-1.5 shrink-0">
             {/* POS Fast Counter Billing Button */}
             <button
               type="button"
@@ -3119,16 +3119,26 @@ export const AdminPage = () => {
               </button>
             )}
 
-            {/* Branch Switcher Button (Compact pill: Branch 1, Branch 2, Branch 3) */}
+            {/* Branch Switcher Button (Shows Main Branch or active Branch 1/2/3) */}
             <button
               type="button"
               onClick={() => setIsShopLoginModalOpen(true)}
-              className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-[#FAF5EC] hover:bg-[#F3EAD9] border border-[#EDE1D1] text-[#7D0A14] font-black text-xs transition-all shadow-2xs cursor-pointer active:scale-95 shrink-0"
-              title={currentShop ? `${currentShop.shortName} • ${currentShop.branchCode} (Click to switch branch)` : 'Click to switch branch'}
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#FAF5EC] hover:bg-[#F3EAD9] border border-[#EDE1D1] text-[#7D0A14] font-black text-xs transition-all shadow-2xs cursor-pointer active:scale-95 shrink-0 whitespace-nowrap"
+              title={
+                loggedInRole === 'main-branch' || activeTab === 'main-branch'
+                  ? 'Main Branch • Central Kitchen Hub (Click to switch)'
+                  : currentShop
+                  ? `${currentShop.shortName} • ${currentShop.branchCode} (Click to switch branch)`
+                  : 'Click to switch branch'
+              }
             >
               <Store className="w-3.5 h-3.5 text-[#7D0A14] shrink-0" />
               <span className="font-black text-[#7D0A14]">
-                {currentShop ? (currentShop.shortName?.replace(/\s*\(.*\)/, '') || currentShop.name) : 'Branch 1'}
+                {loggedInRole === 'main-branch' || activeTab === 'main-branch'
+                  ? 'Main Branch'
+                  : currentShop
+                  ? currentShop.shortName?.replace(/\s*\(.*\)/, '') || currentShop.name
+                  : 'Branch 1'}
               </span>
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse shrink-0" />
               <ChevronDown className="w-3 h-3 text-slate-400 shrink-0" />
