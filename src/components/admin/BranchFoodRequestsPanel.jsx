@@ -221,14 +221,17 @@ export const BranchFoodRequestsPanel = ({
       return;
     }
 
-    const fromShop = shopsList.find((s) => s.id === transferForm.fromBranchId);
+    const isFromMain = transferForm.fromBranchId === 'central-kitchen';
+    const fromShop = isFromMain ? null : shopsList.find((s) => s.id === transferForm.fromBranchId);
     const isToMain = transferForm.toBranchId === 'central-kitchen';
     const toShop = isToMain ? null : shopsList.find((s) => s.id === transferForm.toBranchId);
 
     const created = {
       id: `TRF-${Date.now().toString().slice(-4)}`,
       fromBranchId: transferForm.fromBranchId,
-      fromBranchName: fromShop?.shortName || fromShop?.name || transferForm.fromBranchId,
+      fromBranchName: isFromMain
+        ? 'Main Branch (Central Kitchen)'
+        : fromShop?.shortName || fromShop?.name || transferForm.fromBranchId,
       toBranchId: transferForm.toBranchId,
       toBranchName: isToMain
         ? 'Main Branch (Central Kitchen)'
@@ -262,18 +265,20 @@ export const BranchFoodRequestsPanel = ({
       const updatedInv = ckPreparedInventory.map((fi) => {
         if (fi.name?.toLowerCase().trim() !== created.itemName.toLowerCase().trim()) return fi;
         const currentStocks = { ...(fi.branchStocks || {}) };
-        const fromCurrent = Number(currentStocks[created.fromBranchId] ?? 0);
-        currentStocks[created.fromBranchId] = Math.max(0, fromCurrent - created.qty);
-        if (isToMain) {
-          return {
-            ...fi,
-            qty: Number(fi.qty || 0) + created.qty,
-            branchStocks: currentStocks,
-          };
+        let nextPoolQty = Number(fi.qty || 0);
+        if (isFromMain) {
+          nextPoolQty = Math.max(0, nextPoolQty - created.qty);
+        } else {
+          const fromCurrent = Number(currentStocks[created.fromBranchId] ?? 0);
+          currentStocks[created.fromBranchId] = Math.max(0, fromCurrent - created.qty);
         }
-        const toCurrent = Number(currentStocks[created.toBranchId] ?? 0);
-        currentStocks[created.toBranchId] = toCurrent + created.qty;
-        return { ...fi, branchStocks: currentStocks };
+        if (isToMain) {
+          nextPoolQty += created.qty;
+        } else {
+          const toCurrent = Number(currentStocks[created.toBranchId] ?? 0);
+          currentStocks[created.toBranchId] = toCurrent + created.qty;
+        }
+        return { ...fi, qty: nextPoolQty, branchStocks: currentStocks };
       });
       setCkPreparedInventory(updatedInv);
       try {
@@ -520,6 +525,7 @@ export const BranchFoodRequestsPanel = ({
                         {shop.shortName || shop.name}
                       </option>
                     ))}
+                    <option value="central-kitchen">⭐ Main Branch (Central Kitchen)</option>
                   </select>
                 </div>
 
