@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useShop } from '../context/ShopContext';
 import {
   LayoutDashboard,
+  ChefHat,
   Wallet,
   Building2,
   User,
