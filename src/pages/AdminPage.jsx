@@ -7782,7 +7782,7 @@ export const AdminPage = () => {
         {/* Mobile Bottom Navigation Bar (< lg) */}
         <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-[#E8DDCF] px-2 py-1.5 flex items-center justify-around shadow-lg">
           {[
-            { id: 'dashboard', label: 'Home', icon: LayoutDashboard },
+            { id: 'dashboard', label: 'Home', icon: Home },
             { id: 'central-kitchen', label: 'Kitchen', icon: ChefHat },
             { id: 'pos-terminal', label: 'POS', icon: Calculator },
             { id: 'orders', label: 'Orders', icon: ShoppingBag },
