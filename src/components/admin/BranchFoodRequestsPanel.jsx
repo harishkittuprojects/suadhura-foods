@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { CheckCircle2, Send, Truck } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Send, Truck, X } from 'lucide-react';
 
 const DEFAULT_FOOD_IMG =
   'https://images.unsplash.com/photo-1555244162-803834f70033?auto=format&fit=crop&w=400&q=80';
@@ -36,6 +36,32 @@ export const BranchFoodRequestsPanel = ({
   const [transfers, setTransfers] = useState(loadTransfers);
   const [requestQtys, setRequestQtys] = useState({});
   const [requestTargets, setRequestTargets] = useState({});
+  const [isTransferModalOpen, setIsTransferModalOpen] = useState(false);
+  const [transferForm, setTransferForm] = useState({
+    fromBranchId: currentShop?.id || 'shop1',
+    toBranchId: shopsList.find((s) => s.id !== currentShop?.id)?.id || 'central-kitchen',
+    itemName: '',
+    category: 'Main Course',
+    qty: '5',
+    unit: 'kg',
+    eta: '20 mins (Urgent)',
+    deliveryPartner: 'Rapido Parcel',
+    deliveryCost: '120',
+    driver: 'Rapido Rider',
+    reason: 'Missing / finished item transfer between branches',
+  });
+
+  useEffect(() => {
+    if (!currentShop?.id) return;
+    setTransferForm((prev) => ({
+      ...prev,
+      fromBranchId: currentShop.id,
+      toBranchId:
+        prev.toBranchId && prev.toBranchId !== currentShop.id
+          ? prev.toBranchId
+          : shopsList.find((s) => s.id !== currentShop.id)?.id || 'central-kitchen',
+    }));
+  }, [currentShop?.id, isTransferModalOpen]);
 
   useEffect(() => {
     const refreshTransfers = () => setTransfers(loadTransfers());
@@ -184,6 +210,87 @@ export const BranchFoodRequestsPanel = ({
     showToast?.(`Marked "${trf.itemName}" as Reached — synced to ${trf.fromBranchName} & Main Branch!`);
   };
 
+  const handleCreateBranchTransfer = (e) => {
+    e.preventDefault();
+    if (!transferForm.itemName.trim()) {
+      showToast?.('Please select a food/curry item to transfer.', 'error');
+      return;
+    }
+    if (transferForm.fromBranchId === transferForm.toBranchId) {
+      showToast?.('From Branch and To Branch must be different.', 'error');
+      return;
+    }
+
+    const fromShop = shopsList.find((s) => s.id === transferForm.fromBranchId);
+    const isToMain = transferForm.toBranchId === 'central-kitchen';
+    const toShop = isToMain ? null : shopsList.find((s) => s.id === transferForm.toBranchId);
+
+    const created = {
+      id: `TRF-${Date.now().toString().slice(-4)}`,
+      fromBranchId: transferForm.fromBranchId,
+      fromBranchName: fromShop?.shortName || fromShop?.name || transferForm.fromBranchId,
+      toBranchId: transferForm.toBranchId,
+      toBranchName: isToMain
+        ? 'Main Branch (Central Kitchen)'
+        : toShop?.shortName || toShop?.name || transferForm.toBranchId,
+      requestedByBranchId: transferForm.toBranchId,
+      requestedByBranchName: isToMain
+        ? 'Main Branch (Central Kitchen)'
+        : toShop?.shortName || toShop?.name || transferForm.toBranchId,
+      itemName: transferForm.itemName.trim(),
+      category: transferForm.category || 'Main Course',
+      image:
+        ckPreparedInventory.find(
+          (i) => i.name?.toLowerCase().trim() === transferForm.itemName.toLowerCase().trim()
+        )?.image || DEFAULT_FOOD_IMG,
+      qty: Number(transferForm.qty) || 5,
+      unit: transferForm.unit || 'kg',
+      reason: transferForm.reason || 'Branch-to-Branch transfer',
+      deliveryPartner: transferForm.deliveryPartner || 'Rapido Parcel',
+      deliveryCost: Number(transferForm.deliveryCost) || 0,
+      driver: transferForm.driver || transferForm.deliveryPartner || 'Rapido Rider',
+      eta: transferForm.eta || '20 mins (Urgent)',
+      createdAt: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }),
+      requestedByBranch: true,
+      status: 'In Transit',
+    };
+
+    const currentList = loadTransfers();
+    persistTransfers([created, ...currentList]);
+
+    if (ckPreparedInventory.length > 0) {
+      const updatedInv = ckPreparedInventory.map((fi) => {
+        if (fi.name?.toLowerCase().trim() !== created.itemName.toLowerCase().trim()) return fi;
+        const currentStocks = { ...(fi.branchStocks || {}) };
+        const fromCurrent = Number(currentStocks[created.fromBranchId] ?? 0);
+        currentStocks[created.fromBranchId] = Math.max(0, fromCurrent - created.qty);
+        if (isToMain) {
+          return {
+            ...fi,
+            qty: Number(fi.qty || 0) + created.qty,
+            branchStocks: currentStocks,
+          };
+        }
+        const toCurrent = Number(currentStocks[created.toBranchId] ?? 0);
+        currentStocks[created.toBranchId] = toCurrent + created.qty;
+        return { ...fi, branchStocks: currentStocks };
+      });
+      setCkPreparedInventory(updatedInv);
+      try {
+        localStorage.setItem('sumadhura_ck_prepared_inventory', JSON.stringify(updatedInv));
+      } catch {
+        // Ignore
+      }
+      broadcastSync('CK_INVENTORY_UPDATED', 'sumadhura_ck_inventory_updated', updatedInv);
+    }
+
+    setIsTransferModalOpen(false);
+    setTransferForm((prev) => ({ ...prev, itemName: '', qty: '5' }));
+    showToast?.(
+      `Dispatched ${created.qty} ${created.unit} of ${created.itemName} (${created.fromBranchName} ➔ ${created.toBranchName})`
+    );
+  };
+
   const myBranchRequests = transfers.filter(
     (t) =>
       (t.requestedByBranch || String(t.id || '').startsWith('REQ-')) &&
@@ -198,13 +305,23 @@ export const BranchFoodRequestsPanel = ({
     <div className="pt-4 space-y-4">
       {ckPreparedInventory.length > 0 && (
         <div className="space-y-2.5">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h4 className="text-xs font-black text-[#7D0A14] uppercase tracking-wider">
               Central Kitchen Prepared Food Inventory ({ckPreparedInventory.length})
             </h4>
-            <span className="text-[11px] text-emerald-700 font-bold">
-              Auto-Synced with Main Branch
-            </span>
+            <div className="flex items-center gap-2.5">
+              <span className="text-[11px] text-emerald-700 font-bold hidden sm:inline">
+                Auto-Synced with Main Branch
+              </span>
+              <button
+                type="button"
+                onClick={() => setIsTransferModalOpen(true)}
+                className="px-3.5 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 border border-amber-300 text-[#3D040A] text-xs font-black flex items-center gap-1.5 cursor-pointer transition-all active:scale-95"
+              >
+                <ArrowRight className="w-3.5 h-3.5 text-[#7D0A14]" />
+                <span>Branch-to-Branch</span>
+              </button>
+            </div>
           </div>
           <div className="overflow-x-auto rounded-2xl border border-amber-200 bg-amber-50/20">
             <table className="w-full min-w-[600px] text-left text-xs">
@@ -359,6 +476,178 @@ export const BranchFoodRequestsPanel = ({
                 </div>
               );
             })}
+          </div>
+        </div>
+      )}
+
+      {/* Branch-to-Branch Food Transfer Modal */}
+      {isTransferModalOpen && (
+        <div
+          className="fixed inset-0 z-[70] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setIsTransferModalOpen(false)}
+        >
+          <div
+            className="bg-white rounded-3xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl border border-[#EDE1D1] space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div>
+                <h3 className="text-lg font-black text-slate-900">Branch-to-Branch Food Transfer</h3>
+                <p className="text-xs text-slate-500">
+                  Send surplus curry/food from {currentShop?.shortName || 'this branch'} to another branch or Main Branch
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsTransferModalOpen(false)}
+                className="p-1.5 rounded-full hover:bg-slate-100 cursor-pointer"
+              >
+                <X className="w-5 h-5 text-slate-500" />
+              </button>
+            </div>
+
+            <form onSubmit={handleCreateBranchTransfer} className="space-y-3 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">From Branch (Surplus) *</label>
+                  <select
+                    value={transferForm.fromBranchId}
+                    onChange={(e) => setTransferForm({ ...transferForm, fromBranchId: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 font-bold bg-[#FAF5EC]"
+                  >
+                    {shopsList.map((shop) => (
+                      <option key={shop.id} value={shop.id}>
+                        {shop.shortName || shop.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">To Branch (Needs Food) *</label>
+                  <select
+                    value={transferForm.toBranchId}
+                    onChange={(e) => setTransferForm({ ...transferForm, toBranchId: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 font-bold bg-[#FAF5EC]"
+                  >
+                    {shopsList.map((shop) => (
+                      <option key={shop.id} value={shop.id}>
+                        {shop.shortName || shop.name}
+                      </option>
+                    ))}
+                    <option value="central-kitchen">⭐ Main Branch (Central Kitchen)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="sm:col-span-2">
+                  <label className="font-bold text-slate-700 block mb-1">Food / Curry Item *</label>
+                  <select
+                    required
+                    value={transferForm.itemName}
+                    onChange={(e) => {
+                      const matched = ckPreparedInventory.find((i) => i.name === e.target.value);
+                      setTransferForm({
+                        ...transferForm,
+                        itemName: e.target.value,
+                        category: matched?.category || transferForm.category,
+                        unit: matched?.unit || transferForm.unit,
+                      });
+                    }}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 font-bold bg-[#FAF5EC]"
+                  >
+                    <option value="">-- Select Food Item --</option>
+                    {ckPreparedInventory.map((item) => (
+                      <option key={item.id} value={item.name}>
+                        {item.name} ({item.branchStocks?.[transferForm.fromBranchId] ?? item.qty} {item.unit})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Category</label>
+                  <input
+                    type="text"
+                    value={transferForm.category}
+                    onChange={(e) => setTransferForm({ ...transferForm, category: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 font-bold bg-[#FAF5EC]"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-3">
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Quantity *</label>
+                  <input
+                    type="number"
+                    min="1"
+                    required
+                    value={transferForm.qty}
+                    onChange={(e) => setTransferForm({ ...transferForm, qty: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 font-black text-[#7D0A14] bg-[#FAF5EC]"
+                  />
+                </div>
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Unit</label>
+                  <select
+                    value={transferForm.unit}
+                    onChange={(e) => setTransferForm({ ...transferForm, unit: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 font-bold bg-[#FAF5EC]"
+                  >
+                    <option value="kg">kg</option>
+                    <option value="grams">grams</option>
+                    <option value="Litres">Litres</option>
+                    <option value="Trays">Trays</option>
+                    <option value="Packs">Packs</option>
+                    <option value="Plates">Plates</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Urgent ETA</label>
+                  <input
+                    type="text"
+                    value={transferForm.eta}
+                    onChange={(e) => setTransferForm({ ...transferForm, eta: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 font-bold bg-[#FAF5EC]"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Delivery Service</label>
+                  <select
+                    value={transferForm.deliveryPartner}
+                    onChange={(e) => setTransferForm({ ...transferForm, deliveryPartner: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 font-bold bg-[#FAF5EC]"
+                  >
+                    <option value="Rapido Parcel">🛵 Rapido Parcel</option>
+                    <option value="Porter Mini Truck">🚚 Porter Mini Truck</option>
+                    <option value="Sumadhura Own Vehicle">🚐 Sumadhura Own Vehicle</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Trip Cost (₹)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={transferForm.deliveryCost}
+                    onChange={(e) => setTransferForm({ ...transferForm, deliveryCost: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 font-black text-[#7D0A14] bg-[#FAF5EC]"
+                  />
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                className="w-full py-3 rounded-xl bg-[#7D0A14] hover:bg-[#60060E] text-white font-black text-xs flex items-center justify-center gap-2 shadow-lg cursor-pointer transition-all active:scale-95"
+              >
+                <ArrowRight className="w-4 h-4 text-amber-300" />
+                <span>Send Food to Branch Now</span>
+              </button>
+            </form>
           </div>
         </div>
       )}
