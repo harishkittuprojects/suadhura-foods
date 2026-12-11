@@ -618,7 +618,36 @@ export const AdminPage = () => {
     showToast('Logged out. Please login with your Branch credentials.', 'info');
   };
 
-  const openBranchWithAuth = (_branchOrMain, loginIdHint) => {
+  const openBranchWithAuth = (branchOrMain, loginIdHint) => {
+    const key = branchOrMain === 'main-branch' ? 'main-branch' : branchOrMain.id;
+    if (authenticatedBranches.includes(key)) {
+      if (branchOrMain === 'main-branch') {
+        setLoggedInRole('main-branch');
+        setActiveTab('main-branch');
+        try {
+          sessionStorage.setItem('sumadhura_logged_in_role', 'main-branch');
+          if (window.history && window.history.pushState) {
+            window.history.pushState(null, '', '/main-branch');
+          }
+        } catch {}
+      } else {
+        const branchNum = getBranchNum(branchOrMain, '1');
+        setLoggedInRole('branch');
+        setCurrentShop(branchOrMain);
+        setStoreActiveSubTab('central-kitchen');
+        setActiveTab('shop-store-details');
+        try {
+          sessionStorage.setItem('sumadhura_logged_in_role', 'branch');
+          localStorage.setItem('sumadhura_active_shop_id', branchOrMain.id);
+          if (window.history && window.history.pushState) {
+            window.history.pushState(null, '', `/branch${branchNum}`);
+          }
+        } catch {}
+      }
+      setSidebarOpen(false);
+      return;
+    }
+
     setShopLoginForm({ loginId: loginIdHint, password: '' });
     setShopLoginError('');
     setIsShopLoginModalOpen(true);
