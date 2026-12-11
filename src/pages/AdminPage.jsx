@@ -2377,6 +2377,16 @@ export const AdminPage = () => {
       customBadge: null
     },
     {
+      id: loggedInRole === 'main-branch' ? 'main-branch' : 'shop-store-details',
+      label: loggedInRole === 'main-branch' ? 'Main Branch Hub' : 'Branch Operations',
+      icon: Store,
+      badge:
+        loggedInRole === 'main-branch'
+          ? 'Main'
+          : currentShop?.shortName?.replace(/\s*\(.*\)/, '') || 'Branch 1',
+      customBadge: null
+    },
+    {
       id: 'pos-terminal',
       label: 'POS Counter Billing',
       icon: Calculator,
